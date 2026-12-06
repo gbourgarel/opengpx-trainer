@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { api } from '../api'
 
-/** After a ride is saved: ask before sending it to intervals.icu (never automatic). */
-export function UploadPrompt({ rideId, name, onClose }: { rideId: number; name?: string; onClose: () => void }) {
+const STRAVA_UPLOAD = 'https://www.strava.com/upload/select'
+
+/** After a ride is saved: its FIT file to download (to upload by hand, e.g. to Strava) and,
+ * with an intervals.icu key, the upload there, asked (never automatic). */
+export function UploadPrompt({ rideId, name, canUpload, onClose }: { rideId: number; name?: string; canUpload: boolean; onClose: () => void }) {
   const [status, setStatus] = useState<{ kind: 'ask' | 'sending' | 'error'; msg?: string } | { kind: 'done'; id: string; already: boolean }>({ kind: 'ask' })
 
   const upload = () => {
@@ -14,7 +17,7 @@ export function UploadPrompt({ rideId, name, onClose }: { rideId: number; name?:
   }
 
   return (
-    <div className="upload-prompt" role="dialog" aria-label="Upload to intervals.icu">
+    <div className="upload-prompt" role="dialog" aria-label="Ride saved">
       <span>
         Ride saved{name ? ` — ${name}` : ''} (#{rideId}).{' '}
         {status.kind === 'done' ? (
@@ -28,23 +31,25 @@ export function UploadPrompt({ rideId, name, onClose }: { rideId: number; name?:
           </>
         ) : status.kind === 'error' ? (
           <span className="error-inline">Upload failed: {status.msg}</span>
-        ) : (
+        ) : canUpload ? (
           'Upload it to intervals.icu?'
-        )}
+        ) : null}
       </span>
       <span className="actions">
-        {status.kind === 'done' ? (
-          <button onClick={onClose}>Close</button>
-        ) : (
-          <>
-            <button className="primary" disabled={status.kind === 'sending'} onClick={upload}>
-              {status.kind === 'sending' ? 'Uploading…' : status.kind === 'error' ? 'Retry' : 'Upload'}
-            </button>
-            <button disabled={status.kind === 'sending'} onClick={onClose} title="You can still upload it later from History">
-              Not now
-            </button>
-          </>
+        {canUpload && status.kind !== 'done' && (
+          <button className="primary" disabled={status.kind === 'sending'} onClick={upload}>
+            {status.kind === 'sending' ? 'Uploading…' : status.kind === 'error' ? 'Retry' : 'Upload'}
+          </button>
         )}
+        <a className="button ghost" href={`/api/rides/${rideId}/fit`} title="The FIT file, to upload by hand (Strava, Garmin Connect…)">
+          Download .fit
+        </a>
+        <a className="button ghost" href={STRAVA_UPLOAD} target="_blank" rel="noreferrer" title="Strava's page to upload a file">
+          Strava ↗
+        </a>
+        <button disabled={status.kind === 'sending'} onClick={onClose} title="The FIT file stays in History">
+          {canUpload && status.kind !== 'done' ? 'Not now' : 'Close'}
+        </button>
       </span>
     </div>
   )

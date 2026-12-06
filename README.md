@@ -48,7 +48,11 @@ and heart-rate sensors on either protocol.
 * **Power source**: the power meter if one is detected (or forced), else the trainer. With a
   power meter, *power match* corrects the ERG target so the meter reads the requested power.
 * Rides are recorded to `.fit` (cycling / virtual activity, one lap per workout step). Once a
-  ride is saved, the app **asks** whether to upload it to intervals.icu (never automatic).
+  ride is saved, "How was it?" lets you **rename** it, then the app offers its `.fit` file
+  (named `<date> <name>.fit`, to upload by hand to Strava, Garmin Connect…, with a link to
+  Strava's upload page) and, with an intervals.icu key, **asks** whether to upload it there
+  (never automatic; the name is sent with it). A ride can also be renamed in History: that
+  changes the history and the `.fit` download, not a copy already on intervals.icu.
 * A ride in progress is checkpointed every 30 s: after a crash it is recovered into the history
   at the next start.
 * During a ride the screen is kept on, and the keyboard drives the main controls (see

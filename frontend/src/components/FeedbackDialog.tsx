@@ -16,9 +16,11 @@ const RPE_WORDS: Record<number, string> = {
   10: 'Maximum',
 }
 
-/** After a ride is saved: "How was it?" (RPE, feel, carbohydrates and water, all optional),
- * written into the FIT file before it may be uploaded. Skip leaves the file as it is. */
-export function FeedbackDialog({ rideId, name, onDone }: { rideId: number; name?: string; onDone: () => void }) {
+/** After a ride is saved: "How was it?" (its name, then RPE, feel, carbohydrates and water,
+ * all optional), the answers written into the FIT file before it may be uploaded. Skip leaves
+ * the ride as it is. onDone gets the ride's name (renamed or not). */
+export function FeedbackDialog({ rideId, name, onDone }: { rideId: number; name?: string; onDone: (name?: string) => void }) {
+  const [newName, setNewName] = useState(name ?? '')
   const [rpe, setRpe] = useState<number | null>(null)
   const [feel, setFeel] = useState<number | null>(null)
   const [carbs, setCarbs] = useState('') // g, as typed
@@ -30,11 +32,18 @@ export function FeedbackDialog({ rideId, name, onDone }: { rideId: number; name?
   const save = () => {
     const carbs_g = amount(carbs)
     const water_ml = amount(water)
-    if (rpe == null && feel == null && carbs_g == null && water_ml == null) return onDone()
+    const renamed = newName.trim() && newName.trim() !== name ? newName.trim() : null
+    const answered = rpe != null || feel != null || carbs_g != null || water_ml != null
+    if (!renamed && !answered) return onDone(name)
     if ([carbs_g, water_ml].some((v) => v != null && !(v >= 0))) return setError('amounts must be numbers ≥ 0')
     setBusy(true)
-    api
-      .rideFeedback(rideId, { rpe, feel, carbs_g, water_ml })
+    // renamed first: a failure of the feedback then leaves at most the name changed
+    const send = async () => {
+      const finalName = renamed ? (await api.renameRide(rideId, renamed)).name : name
+      if (answered) await api.rideFeedback(rideId, { rpe, feel, carbs_g, water_ml })
+      return finalName
+    }
+    send()
       .then(onDone)
       .catch((e: Error) => {
         setError(e.message)
@@ -46,9 +55,12 @@ export function FeedbackDialog({ rideId, name, onDone }: { rideId: number; name?
     <div className="dialog-backdrop">
       <div className="dialog" role="dialog" aria-label="How was the ride?">
         <h3>How was it?</h3>
-        <p className="muted">
-          Ride saved{name ? ` — ${name}` : ''} (#{rideId}). Written into the FIT file, as a Garmin Edge does.
-        </p>
+        <p className="muted">Ride saved (#{rideId}). Effort, feel and fuel are written into the FIT file, as a Garmin Edge does.</p>
+
+        <label className="dialog-row">
+          <span className="dialog-label">Name</span>
+          <input type="text" maxLength={100} value={newName} placeholder={name} onChange={(e) => setNewName(e.target.value)} />
+        </label>
 
         <div className="dialog-row">
           <span className="dialog-label">
@@ -87,7 +99,7 @@ export function FeedbackDialog({ rideId, name, onDone }: { rideId: number; name?
 
         {error && <p className="error-inline">Not saved: {error}</p>}
         <div className="dialog-actions">
-          <button onClick={onDone} disabled={busy}>
+          <button onClick={() => onDone(name)} disabled={busy}>
             Skip
           </button>
           <button className="primary" onClick={save} disabled={busy}>

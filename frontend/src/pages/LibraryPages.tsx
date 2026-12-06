@@ -496,6 +496,20 @@ export function HistoryPage({ canUpload }: { canUpload: boolean }) {
                   )}
                   <button
                     className="ghost"
+                    title={r.intervals_activity_id ? 'Rename in History and the .fit download (not on intervals.icu)' : 'Rename in History and the .fit download'}
+                    onClick={() => {
+                      const name = prompt('New name of the ride', r.name)?.trim()
+                      if (name && name !== r.name)
+                        api
+                          .renameRide(r.id, name)
+                          .then(reload)
+                          .catch(fail)
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    className="ghost"
                     onClick={() => {
                       const kept = r.intervals_activity_id ? '\n\nIts copy on intervals.icu is not deleted (delete it there if needed).' : ''
                       if (confirm(`Delete the ride "${r.name}" (history and FIT file)?${kept}`))

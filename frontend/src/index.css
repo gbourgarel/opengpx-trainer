@@ -542,9 +542,10 @@ body:has(.immersive) .sensor-alert {
 }
 .upload-prompt .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.upload-prompt a {
+.upload-prompt a:not(.button) {
   color: var(--ok);
 }
 .shortcuts-help {

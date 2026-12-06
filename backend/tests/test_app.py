@@ -1,6 +1,7 @@
 """API-level regression tests (code review 2026-10-31)."""
 
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -493,6 +494,41 @@ def test_ride_feedback_is_written_to_fit_and_history(client):
     assert client.put(f"/api/rides/{rid}/feedback", json={"rpe": 0}).status_code == 422
     assert client.put(f"/api/rides/{rid}/feedback", json={"feel": 60}).status_code == 422
     assert client.put("/api/rides/999/feedback", json={"rpe": 5}).status_code == 404
+
+
+def test_ride_rename_changes_history_and_fit_download_name(client):
+    from opengpx_trainer.recording import Sample
+
+    start_erg(client)
+    s = client.st.session
+    with client.st.session_lock:
+        for i in range(30):
+            s.recorder.add(Sample(1.8e9 + i, i + 1.0, 200, 90, 140, 9.0, 9.0 * i))
+    rid = client.post("/api/session/stop").json()["saved"]["ride_id"]
+    ride = client.st.storage.get_ride(rid)
+    before = Path(ride["fit_path"]).read_bytes()
+
+    r = client.patch(f"/api/rides/{rid}", json={"name": "  Sweet / spot: 3×12?  "})
+    assert r.status_code == 200 and r.json()["name"] == "Sweet / spot: 3×12?"
+    assert client.get("/api/rides").json()[0]["name"] == "Sweet / spot: 3×12?"
+    dl = client.get(f"/api/rides/{rid}/fit")
+    assert dl.status_code == 200 and dl.content == before  # the file itself is unchanged
+    disposition = dl.headers["content-disposition"]
+    assert ride["started_at"][:10] in disposition and "Sweet" in disposition
+    assert "/" not in disposition.split("filename", 1)[1] and "?" not in disposition
+
+    assert client.patch(f"/api/rides/{rid}", json={"name": "   "}).status_code == 422
+    assert client.patch(f"/api/rides/{rid}", json={"name": "x" * 101}).status_code == 422
+    assert client.patch("/api/rides/999", json={"name": "x"}).status_code == 404
+
+
+def test_fit_download_name():
+    from opengpx_trainer.app import fit_download_name
+
+    ride = {"name": 'a<b>:"c"|d', "started_at": "2026-12-06T10:00:00", "fit_path": "/x/r.fit"}
+    assert fit_download_name(ride) == "2026-12-06 a b c d.fit"
+    assert fit_download_name({**ride, "name": "..."}) == "2026-12-06.fit"
+    assert fit_download_name({"name": "", "started_at": "", "fit_path": "/x/r.fit"}) == "r.fit"
 
 
 def test_ride_is_saved_without_holding_the_session_lock(client, monkeypatch):

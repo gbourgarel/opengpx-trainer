@@ -264,5 +264,12 @@ class Storage:
                 fit.unlink(missing_ok=True)
         return True
 
+    def rename_ride(self, ride_id: int, name: str) -> bool:
+        """Rename a ride in the history (the FIT file keeps its path); False if unknown."""
+        with self._lock:
+            cur = self._db.execute("UPDATE rides SET name=? WHERE id=?", (name, ride_id))
+            self._db.commit()
+            return cur.rowcount > 0
+
     def set_ride_intervals_id(self, ride_id: int, activity_id: str) -> None:
         self._exec("UPDATE rides SET intervals_activity_id=? WHERE id=?", (activity_id, ride_id))

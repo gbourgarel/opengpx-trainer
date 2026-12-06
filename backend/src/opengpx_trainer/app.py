@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import datetime as dt
 import logging
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -371,6 +372,24 @@ class FeedbackBody(BaseModel):
     feel: int | None = None  # 0, 25, 50, 75 or 100 (checked by write_ride_feedback)
     carbs_g: int | None = Field(None, ge=0, le=MAX_CARBS_G)  # carbohydrates eaten
     water_ml: int | None = Field(None, ge=0, le=MAX_WATER_ML)  # water drunk
+
+
+class RenameBody(BaseModel):
+    name: str = Field(max_length=100)
+
+
+# characters a file name cannot hold on Windows / macOS / Linux, and control characters
+_UNSAFE_FILENAME = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]+')
+
+
+def fit_download_name(ride: dict) -> str:
+    """File name of a ride's FIT download: its date and name ("2026-12-06 Sweet Spot.fit"),
+    so a file uploaded by hand (Strava, Garmin Connect…) is easy to recognise."""
+    name = _UNSAFE_FILENAME.sub(" ", ride.get("name") or "").strip(" .")
+    name = re.sub(r"\s+", " ", name)[:80].strip()
+    date = (ride.get("started_at") or "")[:10]
+    stem = " ".join(p for p in (date, name) if p) or Path(ride["fit_path"]).stem
+    return f"{stem}.fit"
 
 
 class AdjustBody(BaseModel):
@@ -949,8 +968,19 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         if not r or not r["fit_path"] or not Path(r["fit_path"]).exists():
             raise HTTPException(404, "FIT file not found")
         return FileResponse(
-            r["fit_path"], media_type="application/octet-stream", filename=Path(r["fit_path"]).name
+            r["fit_path"], media_type="application/octet-stream", filename=fit_download_name(r)
         )
+
+    @app.patch("/api/rides/{ride_id}")
+    def rename_ride(ride_id: int, body: RenameBody):
+        """Rename a ride: the history and the name of the FIT file downloaded from now on.
+        Not sent to intervals.icu: a ride already uploaded keeps its name there."""
+        name = body.name.strip()
+        if not name:
+            raise HTTPException(422, "The name cannot be empty")
+        if not st.storage.rename_ride(ride_id, name):
+            raise HTTPException(404, "Ride not found")
+        return {"ok": True, "name": name}
 
     @app.delete("/api/rides/{ride_id}")
     async def delete_ride(ride_id: int):

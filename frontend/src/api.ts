@@ -412,6 +412,8 @@ export const api = {
   rides: () => req<Ride[]>('GET', '/api/rides'),
   /** idempotent: a ride already on intervals.icu is not sent again (already = true) */
   deleteRide: (id: number) => req('DELETE', `/api/rides/${id}`),
+  /** history and FIT download name only: a ride already on intervals.icu keeps its name there */
+  renameRide: (id: number, name: string) => req<{ ok: boolean; name: string }>('PATCH', `/api/rides/${id}`, { name }),
   uploadRide: (id: number) => req<{ intervals_activity_id: string; already?: boolean }>('POST', `/api/rides/${id}/upload`),
 }
 

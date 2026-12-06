@@ -100,8 +100,9 @@ export default function App() {
   const lostSensors = riding ? (tel.lost_sensors ?? []) : []
 
   // Once a ride is saved (it finished on its own, telemetry, or "Stop & save"): ask "How was
-  // it?" (RPE / feel, written into the FIT file), then offer (never force) the upload to
-  // intervals.icu when a key is set. Asked once per ride in this browser, even across a page
+  // it?" (name, RPE / feel, written into the FIT file), then offer the FIT download (for
+  // Strava & co) and, when a key is set, the upload to intervals.icu (never forced). Asked
+  // once per ride in this browser, even across a page
   // reload while the finished ride is still open.
   type Ask = { rideId: number; name?: string }
   const [asked, setAsked] = useState(loadAsked) // answered or skipped, in this browser
@@ -138,9 +139,9 @@ export default function App() {
       })
       .catch((e: Error) => setEnding({ save, error: e.message }))
   }
-  const feedbackDone = () => {
+  const feedbackDone = (name?: string) => {
     if (!feedbackAsk) return
-    if (canUpload) setUploadAsk(feedbackAsk)
+    setUploadAsk({ ...feedbackAsk, name })
     setAsked(rememberAsked(feedbackAsk.rideId))
     setEndedAsk(null)
   }
@@ -332,7 +333,7 @@ export default function App() {
           )
         )}
         {feedbackAsk && <FeedbackDialog key={feedbackAsk.rideId} rideId={feedbackAsk.rideId} name={feedbackAsk.name} onDone={feedbackDone} />}
-        {uploadAsk && <UploadPrompt key={uploadAsk.rideId} rideId={uploadAsk.rideId} name={uploadAsk.name} onClose={() => setUploadAsk(null)} />}
+        {uploadAsk && <UploadPrompt key={uploadAsk.rideId} rideId={uploadAsk.rideId} name={uploadAsk.name} canUpload={canUpload} onClose={() => setUploadAsk(null)} />}
         {tab === 'ride' && (
           <RidePage
             tel={tel}
