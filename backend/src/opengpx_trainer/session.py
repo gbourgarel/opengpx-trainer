@@ -428,7 +428,7 @@ class RideSession:
             "name": self.name,
             "started_at": self.started_at.isoformat(),
         }
-        self.checkpoint.update(header, self.recorder.samples, now, final)
+        self.checkpoint.update(header, self.recorder.samples, now, final, self.recorder.sensors)
 
     def _start_if_needed(self) -> None:
         if self.started_at is None:

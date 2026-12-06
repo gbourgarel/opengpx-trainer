@@ -6,7 +6,7 @@ import copy
 import importlib.metadata
 import logging
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -78,6 +78,17 @@ class UsedSensor:
     name: str | None  # BLE advertised name
     identity: SensorIdentity
     first_seen_s: float  # unix time
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> UsedSensor:
+        """Back from ``to_dict`` (crash checkpoint); unknown fields ignored."""
+        ident = {f.name for f in fields(SensorIdentity)}
+        identity = SensorIdentity(**{k: v for k, v in d["identity"].items() if k in ident})
+        names = {f.name for f in fields(cls)} - {"identity"}
+        return cls(**{k: v for k, v in d.items() if k in names}, identity=identity)
 
 
 def device_info_messages(sensors: list[UsedSensor], timestamp_s: float) -> list[DeviceInfoMessage]:
@@ -312,9 +323,12 @@ class Recorder:
             self._last_second = sec
 
     @classmethod
-    def from_samples(cls, samples: list[Sample]) -> Recorder:
+    def from_samples(
+        cls, samples: list[Sample], sensors: list[UsedSensor] | None = None
+    ) -> Recorder:
         r = cls()
         r.samples = list(samples)
+        r.sensors = list(sensors or [])
         r._last_second = int(samples[-1].timestamp_s) if samples else None
         return r
 

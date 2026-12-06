@@ -291,7 +291,7 @@ class AppState:
         out = []
         for path in sorted(self.storage.checkpoints_dir.glob("*.jsonl")):
             try:
-                header, samples = load_checkpoint(path)
+                header, samples, sensors = load_checkpoint(path)
                 done = self.storage.ride_for_session(header.get("session_id") or path.stem)
                 if done is not None:
                     # saved, then the app stopped before removing the checkpoint
@@ -303,7 +303,7 @@ class AppState:
                         else dt.datetime.fromtimestamp(samples[0].timestamp_s, dt.UTC)
                     )
                     saved = self._store_ride(
-                        Recorder.from_samples(samples),
+                        Recorder.from_samples(samples, sensors),
                         started,
                         header.get("mode", "ride"),
                         f"{header.get('name', 'Ride')} (recovered)",

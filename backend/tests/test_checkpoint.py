@@ -28,7 +28,7 @@ def test_appends_every_interval_and_holds_back_the_open_second(tmp_path):
     cp = RideCheckpoint(tmp_path / "r.jsonl", every_s=30)
     s = samples(10)
     cp.update(HEADER, s[:5], now=0.0)
-    header, got = load_checkpoint(cp.path)
+    header, got, _ = load_checkpoint(cp.path)
     assert header["name"] == "Sweet spot"
     assert got == s[:4]  # the last sample may still be replaced by a later tick
     cp.update(HEADER, s, now=10.0)  # too early: nothing written
@@ -129,3 +129,45 @@ def test_checkpoint_removed_when_the_ride_is_discarded(tmp_path):
         assert c.post("/api/session/stop?save=false").json()["saved"] is None
         assert not s.checkpoint.path.exists()
         assert c.get("/api/rides").json() == []
+
+
+def test_recovered_ride_keeps_its_sensors_in_the_fit(tmp_path):
+    from fit_tool.fit_file import FitFile
+    from fit_tool.profile.messages.device_info_message import DeviceInfoMessage
+
+    from opengpx_trainer.ant.profiles import SensorIdentity
+    from opengpx_trainer.recording import Recorder
+
+    storage = Storage(tmp_path)
+    cp = RideCheckpoint(storage.checkpoints_dir / "abcdef123456.jsonl", every_s=30)
+    rec = Recorder()
+    strap = SensorIdentity()
+    rec.sensor_seen("heart_rate", "ble", None, "Polar H10 1234", strap, 1.8e9)
+    s = samples(120)
+    cp.update(HEADER, s[:60], now=0.0, sensors=rec.sensors)
+    strap.manufacturer = 123  # heard later in the ride: written with the next samples
+    rec.sensor_seen("trainer", "ant", 40688, None, SensorIdentity(manufacturer=89), 1.8e9 + 30)
+    cp.update(HEADER, s, now=31.0, sensors=rec.sensors)
+    cp.update(HEADER, s, now=62.0, final=True, sensors=rec.sensors)  # unchanged: not repeated
+    assert cp.path.read_text().count('"type": "sensors"') == 2
+    _, got, sensors = load_checkpoint(cp.path)
+    assert got == s
+    assert [(u.role, u.identity.manufacturer) for u in sensors] == [
+        ("heart_rate", 123),
+        ("trainer", 89),
+    ]
+    storage.close()
+
+    with TestClient(create_app(Storage(tmp_path))) as c:
+        fit = c.get(f"/api/rides/{c.get('/api/rides').json()[0]['id']}/fit").content
+    path = tmp_path / "r.fit"
+    path.write_bytes(fit)
+    infos = [
+        r.message
+        for r in FitFile.from_file(str(path)).records
+        if isinstance(r.message, DeviceInfoMessage)
+    ]
+    assert [(m.product_name, m.manufacturer) for m in infos[1:]] == [
+        ("Polar H10 1234", 123),
+        (None, 89),
+    ]

@@ -328,7 +328,7 @@ def test_checkpoint_round_trip_with_pedal_fields(tmp_path):
     s = [sample(0, lr_balance=178, left_power_phase=[2.8, 199.7], rr_s=[0.8, 0.79])]
     cp = RideCheckpoint(tmp_path / "x.jsonl")
     cp.update({"session_id": "x"}, s, now=0.0, final=True)
-    _, back = load_checkpoint(tmp_path / "x.jsonl")
+    _, back, _ = load_checkpoint(tmp_path / "x.jsonl")
     assert back == s
 
 
