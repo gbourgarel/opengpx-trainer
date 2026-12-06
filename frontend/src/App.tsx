@@ -120,6 +120,23 @@ export default function App() {
   const savedRideId = tel.saved?.ride_id
   const feedbackAsk: Ask | null =
     savedRideId != null && !asked.includes(savedRideId) ? { rideId: savedRideId, name: tel.name } : endedAsk && !asked.includes(endedAsk.rideId) ? endedAsk : null
+  // Stop / Close: writing the FIT takes a few seconds on a long ride, so "Saving the ride…"
+  // covers the screen until the answer (the ride view itself is gone as soon as the backend
+  // ends the session), then "How was it?"; a failure stays on screen until closed
+  const [ending, setEnding] = useState<{ save: boolean; error?: string } | null>(null)
+  useEscape(ending?.error != null ? () => setEnding(null) : null)
+  const stopRide = (save: boolean) => {
+    const name = tel.name // the telemetry forgets it once the session has ended
+    setEnding({ save })
+    api
+      .stop(save)
+      .then((r) => {
+        setEnding(null)
+        setActive(null)
+        if (r.saved) offerUpload(r.saved.ride_id, name)
+      })
+      .catch((e: Error) => setEnding({ save, error: e.message }))
+  }
   const feedbackDone = () => {
     if (!feedbackAsk) return
     if (canUpload) setUploadAsk(feedbackAsk)
@@ -276,6 +293,27 @@ export default function App() {
       <MapTilesContext value={tiles}>
       <main className={tab === 'ride' ? 'ride-main' : ''}>
         {tab === 'ride' && tel.sim && <SimulatorPanel key={tel.hub ?? ''} initial={tel.sim} />}
+        {ending?.error != null ? (
+          <div className="dialog-backdrop">
+            <div className="dialog" role="alertdialog" aria-label={ending.save ? 'Saving failed' : 'Stopping failed'}>
+              <h3>{ending.save ? 'The ride could not be saved' : 'The ride could not be stopped'}</h3>
+              <p className="error-inline">{ending.error}</p>
+              {ending.save && <p className="muted">If it is not in the History, it will be recovered there at the next start of the app.</p>}
+              <div className="dialog-actions">
+                <button onClick={() => setEnding(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          ending?.save && (
+            <div className="dialog-backdrop">
+              <div className="dialog saving" role="status" aria-label="Saving the ride">
+                <span className="spinner" aria-hidden="true" />
+                Saving the ride…
+              </div>
+            </div>
+          )
+        )}
         {feedbackAsk && <FeedbackDialog key={feedbackAsk.rideId} rideId={feedbackAsk.rideId} name={feedbackAsk.name} onDone={feedbackDone} />}
         {uploadAsk && <UploadPrompt key={uploadAsk.rideId} rideId={uploadAsk.rideId} name={uploadAsk.name} onClose={() => setUploadAsk(null)} />}
         {tab === 'ride' && (
@@ -289,10 +327,7 @@ export default function App() {
               setRestoreError(null)
               setRestoreTry((n) => n + 1)
             }}
-            onEnd={(rideId) => {
-              setActive(null)
-              if (rideId != null) offerUpload(rideId, tel.name)
-            }}
+            onStop={stopRide}
           />
         )}
         {tab === 'workouts' && <WorkoutsPage profile={profile} canStart={!!hub} onStart={startWorkout} />}

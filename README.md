@@ -294,7 +294,9 @@ settings remembered in the browser (sound, wind, air) are kept.
   with the same pedals).
 * HRV: beat-to-beat (R-R) intervals as FIT `hrv` messages, unless they are just 60 / HR (some
   straps over ANT+, e.g. a Polar, compute the beat times from their averaged heart rate).
-* **How was it?** Once the ride is saved, a dialog asks for the perceived effort (RPE 1–10),
+* **How was it?** While the FIT file is written (a few seconds for a long ride), "Saving the
+  ride…" covers the screen; a failed save is shown until closed. Once the ride is saved, a
+  dialog asks for the perceived effort (RPE 1–10),
   the feel (very weak … very strong), the carbohydrates eaten (g) and the water drunk (ml), all
   optional, before the intervals.icu upload prompt. They are written into the FIT session like
   a Garmin Edge 540 does (`workout_rpe` = RPE × 10, `workout_feel` 0 / 25 / 50 / 75 / 100, and

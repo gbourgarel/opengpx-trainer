@@ -75,7 +75,7 @@ export function RidePage({
   wake,
   restoreError,
   onRetryRestore,
-  onEnd,
+  onStop,
 }: {
   tel: Telemetry
   active: ActiveRide | null
@@ -84,8 +84,8 @@ export function RidePage({
   /** the ride view (workout / route) of a ride started elsewhere could not be rebuilt */
   restoreError: string | null
   onRetryRestore: () => void
-  /** the ride view is closed; ``rideId`` of the ride saved, if any */
-  onEnd: (rideId?: number) => void
+  /** Stop (or Close a finished ride): saved or discarded, the app shows the save going on */
+  onStop: (save: boolean) => void
 }) {
   const [error, setError] = useState<string | null>(null)
   const [stopAsk, setStopAsk] = useState(false)
@@ -149,7 +149,7 @@ export function RidePage({
     ) : null
   const stop = (save: boolean) => {
     setStopAsk(false)
-    act(() => api.stop(save).then((r) => onEnd(r.saved?.ride_id)))
+    onStop(save)
   }
   const stopButton = (
     <button className="danger" onClick={() => (tel.state === 'finished' ? stop(true) : setStopAsk(true))}>

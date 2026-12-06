@@ -100,6 +100,7 @@ on / off**, or M).
 ## After the ride
 
 1. Click **Stop**, then **Save** (or **Discard**). A route ride ends on its own at the finish.
+   "Saving the ride…" shows while the file is written (a few seconds for a long ride).
 2. **How was it?**: how hard it felt, and optionally what you ate and drank. It is written into
    the FIT file; **Skip** is fine.
 3. With intervals.icu set up, the app offers to upload the ride (never without asking).

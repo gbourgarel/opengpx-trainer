@@ -113,7 +113,8 @@ en cours, **Skip step** passe à la suivante. Des bips 3-2-1 annoncent chaque ch
 ## Après la sortie
 
 1. Clique sur **Stop**, puis **Save** (ou **Discard** pour l'effacer). Une sortie sur un
-   parcours s'arrête toute seule à l'arrivée.
+   parcours s'arrête toute seule à l'arrivée. « Saving the ride… » s'affiche pendant
+   l'écriture du fichier (quelques secondes pour une longue sortie).
 2. **How was it?** : ton ressenti, et si tu veux ce que tu as mangé et bu. C'est écrit dans le
    fichier FIT ; **Skip** pour passer.
 3. Si intervals.icu est configuré, l'appli propose d'y envoyer la sortie (jamais sans

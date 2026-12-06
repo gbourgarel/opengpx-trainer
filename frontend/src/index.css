@@ -481,6 +481,25 @@ body:has(.immersive) .sensor-alert {
   flex-direction: column;
   gap: 14px;
 }
+/* "Saving the ride…" between Stop and "How was it?" */
+.dialog.saving {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--grid);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .dialog h3,
 .dialog p {
   margin: 0;
