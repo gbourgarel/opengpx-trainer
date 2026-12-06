@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import importlib.metadata
 import logging
 from collections import deque
 from dataclasses import asdict, dataclass, fields
@@ -46,6 +45,7 @@ from fit_tool.profile.profile_type import (
     WorkoutStepTarget,
 )
 
+from . import version
 from .ant.profiles import SensorIdentity
 from .pedaling import pedal_summary, position_changes
 
@@ -57,9 +57,9 @@ ANTPLUS_DEVICE_TYPE = {"trainer": 17, "power_meter": 11, "heart_rate": 120}
 
 
 def app_version() -> float | None:
-    try:
-        v = importlib.metadata.version("opengpx-trainer")
-    except importlib.metadata.PackageNotFoundError:
+    """The app's version as a FIT ``software_version`` (1.0.2 -> 1.0)."""
+    v = version()
+    if v is None:
         return None
     parts = (v.split(".") + ["0"])[:2]
     try:

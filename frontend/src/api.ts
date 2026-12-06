@@ -421,6 +421,8 @@ export const api = {
 
   setSim: (s: Partial<SimSettings>) => req<SimSettings>('PUT', '/api/simulator', s),
 
+  /** the installed version of the app (null when not installed as a package) */
+  version: () => req<{ version: string | null }>('GET', '/api/version'),
   rides: () => req<Ride[]>('GET', '/api/rides'),
   /** idempotent: a ride already on intervals.icu is not sent again (already = true) */
   deleteRide: (id: number) => req('DELETE', `/api/rides/${id}`),

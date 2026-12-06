@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import version
 from .ant.calibration import CalibrationError
 from .ant.hub import SensorHub
 from .ant.scan import scan_ant
@@ -537,6 +538,11 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         ):
             return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
         return await call_next(request)
+
+    @app.get("/api/version")
+    def get_version():
+        """The installed version (Help tab), None when the package is not installed."""
+        return {"version": version()}
 
     # -- profile ------------------------------------------------------------------------
     @app.get("/api/profile")

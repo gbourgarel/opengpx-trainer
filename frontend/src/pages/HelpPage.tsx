@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { marked } from 'marked'
+import { api } from '../api'
 import guideEn from '../../../docs/guide.md?raw'
 import guideFr from '../../../docs/guide.fr.md?raw'
 import { externalLinks, guideLang, type GuideLang } from '../help'
@@ -27,6 +28,14 @@ export function HelpPage() {
   // our own Markdown, bundled at build time: trusted
   const html = useMemo(() => externalLinks(marked.parse(GUIDES[lang], { async: false })), [lang])
   const other = OTHER[lang]
+  // the installed version, to compare with the Releases page before updating
+  const [version, setVersion] = useState<string | null>(null)
+  useEffect(() => {
+    api
+      .version()
+      .then((v) => setVersion(v.version))
+      .catch(() => {})
+  }, [])
   const switchTo = () => {
     setLang(other.lang)
     try {
@@ -41,6 +50,7 @@ export function HelpPage() {
         {other.label}
       </button>
       <div className="help-body" lang={lang} dangerouslySetInnerHTML={{ __html: html }} />
+      {version && <p className="muted help-version">OpenGPX Trainer {version}</p>}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import webbrowser
 
 import uvicorn
 
+from . import version
 from .envvars import PREFIX
 
 
@@ -30,6 +31,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(
         description="OpenGPX Trainer: ride any GPX route or workout on a home trainer"
     )
+    ap.add_argument("--version", action="version", version=f"%(prog)s {version() or 'unknown'}")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--reload", action="store_true")

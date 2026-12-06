@@ -771,3 +771,10 @@ def test_ride_again_lists_the_last_distinct_rides(client):
 
     c.delete(f"/api/workouts/{wid}")  # gone from the library: no longer offered
     assert [a["start"]["route_id"] for a in c.get("/api/rides/again").json()] == [rid]
+
+
+def test_version_is_shown(client):
+    from opengpx_trainer import version
+
+    assert client.get("/api/version").json() == {"version": version()}
+    assert version() is not None  # installed (uv sync): the Help tab and --version show it
