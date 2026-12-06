@@ -83,9 +83,11 @@ yet. Feedback welcome.
    `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`.
    Then open a new terminal.
 2. Install the app from a [release](https://github.com/gbourgarel/opengpx-trainer/releases),
-   e.g. 1.0.1:
-   `uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.1/opengpx_trainer-1.0.1-py3-none-any.whl`.
-   An update is the same command with the newer wheel's link (from the Releases page).
+   e.g. 1.0.2:
+   `uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.2/opengpx_trainer-1.0.2-py3-none-any.whl`.
+   An update is the same command with the newer wheel's link (from the Releases page), the app
+   stopped first; data and settings are kept. `opengpx-trainer --version` (or the bottom of the
+   Help tab) shows the version installed.
 3. Run `opengpx-trainer`. The UI opens in the browser at http://127.0.0.1:8000 (`--no-browser`
    to skip, `--port` to use another port). Stop it with Ctrl+C.
 
@@ -100,7 +102,7 @@ ANT+ stick works as is on macOS. On Windows it needs the WinUSB driver once: plu
 run [Zadig](https://zadig.akeo.ie/), pick the stick (*ANT USBStick2* or *ANT USB-m Stick*) and
 install *WinUSB*. Garmin Express then no longer sees the stick.
 
-A release is made by pushing a tag: `git tag v1.0.1 && git push origin v1.0.1` (after bumping
+A release is made by pushing a tag: `git tag v1.0.2 && git push origin v1.0.2` (after bumping
 `version` in `backend/pyproject.toml` and the wheel links in this README and in `docs/`). The
 `release` workflow builds the UI and the wheel and attaches it to a GitHub release. By hand:
 `cd frontend && npm run build`, then `cd backend && uv build --wheel` (the wheel lands in

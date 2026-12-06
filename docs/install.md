@@ -44,7 +44,7 @@ step 1). Otherwise the next step does not work.
 In the new window, paste this line (the same on Mac and Windows) and press **Enter**:
 
 ```
-uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.1/opengpx_trainer-1.0.1-py3-none-any.whl
+uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.2/opengpx_trainer-1.0.2-py3-none-any.whl
 ```
 
 It takes a minute. It is done when you see `Installed 1 executable: opengpx-trainer`.
@@ -69,6 +69,7 @@ done, click in that window, press **Ctrl + C** (also on a Mac), then close it.
    and your **FTP**.
 3. Under **Devices**, click **Scan for devices**. In the list, click **Use as trainer** next to
    your trainer, and likewise **Use as power meter** / **Use as heart rate** if you have them.
+   For a sensor you do not have, leave **None**.
 4. Click **Save profile** at the bottom of the page.
 5. Click **Connect sensors** at the top of the page.
 
@@ -88,15 +89,34 @@ If a sensor does not show up:
 * **Routes (GPX)** tab: **Import GPX** adds a route; pick it and click **Ride this route**.
 * **Workouts (ERG)** tab: import a workout file (.zwo, .erg or .mrc), or **Load planned from
   intervals.icu** if you use intervals.icu; then **Ride (ERG)**.
+* **Ride** tab: **Start a ride** starts an imported route or workout in one click, or a **Free
+  ride** at a power you set.
 
 The ride starts when you pedal. At the end, it is saved as a FIT file: in the **History** tab,
 the **.fit** button downloads it, to upload to Strava, Garmin Connect, etc.
 
-## Updating
+## Updating to a new version
 
-Run step 3 again with the link of the newest `.whl` file from the
-[Releases page](https://github.com/gbourgarel/opengpx-trainer/releases). Your rides and
-settings are kept.
+Your rides, routes, workouts and settings are kept: they are stored apart from the app.
+
+1. **Stop the app**: in the terminal window where it runs, press **Ctrl + C** (also on a Mac).
+2. In that window (or a new terminal), paste the install line of the new version and press
+   **Enter**. For version 1.0.2:
+
+   ```
+   uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.2/opengpx_trainer-1.0.2-py3-none-any.whl
+   ```
+
+   It is done when you see `Installed 1 executable: opengpx-trainer`.
+3. Start the app again with `opengpx-trainer`, and reload the page in the browser.
+
+To check which version you have: the **Help** tab shows it at the bottom of the page, or type
+`opengpx-trainer --version` in a terminal.
+
+For a later version, the line is the same with its number. You can also copy the link from the
+[Releases page](https://github.com/gbourgarel/opengpx-trainer/releases): under the newest
+version, open **Assets**, right-click the `.whl` file → **Copy link**, then type
+`uv tool install ` followed by the link.
 
 ## Windows
 

@@ -127,12 +127,20 @@ en cours, **Skip step** passe à la suivante. Des bips 3-2-1 annoncent chaque ch
 1. Clique sur **Stop**, puis **Save** (ou **Discard** pour l'effacer). Une sortie sur un
    parcours s'arrête toute seule à l'arrivée. « Saving the ride… » s'affiche pendant
    l'écriture du fichier (quelques secondes pour une longue sortie).
-2. **How was it?** : ton ressenti, et si tu veux ce que tu as mangé et bu. C'est écrit dans le
-   fichier FIT ; **Skip** pour passer.
-3. Si intervals.icu est configuré, l'appli propose d'y envoyer la sortie (jamais sans
-   demander).
-4. Onglet **History** : toutes les sorties, avec le bouton **.fit** pour télécharger le
-   fichier et l'envoyer sur Strava, Garmin Connect, etc.
+2. **How was it?** : tu peux renommer la sortie, donner ton ressenti, et si tu veux ce que tu
+   as mangé et bu. C'est écrit dans le fichier FIT ; **Skip** pour passer.
+3. **Ride saved** : **Download .fit** donne le fichier à envoyer sur Strava (**Strava ↗** ouvre
+   sa page d'envoi), Garmin Connect, etc. Si intervals.icu est configuré, l'appli propose aussi
+   d'y envoyer la sortie (jamais sans demander).
+4. Onglet **History** : toutes les sorties, avec le bouton **.fit** et **Rename** (renommer).
+
+## Mettre l'appli à jour
+
+Ta version est affichée en bas de cette page. Pour installer une version plus récente (voir la
+[page Releases](https://github.com/gbourgarel/opengpx-trainer/releases)) : arrête l'appli
+(Ctrl + C dans sa fenêtre de terminal), colle la ligne d'installation de la nouvelle version,
+relance l'appli. Pas à pas : [guide d'installation, « Passer à une nouvelle version »](https://github.com/gbourgarel/opengpx-trainer/blob/main/docs/install.fr.md#passer-à-une-nouvelle-version).
+Tes sorties et tes réglages sont conservés.
 
 ## En cas de souci
 

@@ -112,11 +112,20 @@ on / off**, or M).
 
 1. Click **Stop**, then **Save** (or **Discard**). A route ride ends on its own at the finish.
    "Saving the ride…" shows while the file is written (a few seconds for a long ride).
-2. **How was it?**: how hard it felt, and optionally what you ate and drank. It is written into
-   the FIT file; **Skip** is fine.
-3. With intervals.icu set up, the app offers to upload the ride (never without asking).
-4. **History** tab: every ride, with its **.fit** button to download the file and upload it to
-   Strava, Garmin Connect, etc.
+2. **How was it?**: you can rename the ride, say how hard it felt, and optionally what you ate
+   and drank. It is written into the FIT file; **Skip** is fine.
+3. **Ride saved**: **Download .fit** gives the file to upload to Strava (**Strava ↗** opens its
+   upload page), Garmin Connect, etc. With intervals.icu set up, the app also offers to upload
+   the ride there (never without asking).
+4. **History** tab: every ride, with its **.fit** button and **Rename**.
+
+## Updating the app
+
+The version you have is shown at the bottom of this page. To install a newer one (listed on
+the [Releases page](https://github.com/gbourgarel/opengpx-trainer/releases)): stop the app
+(Ctrl + C in its terminal window), paste the install line of the new version, start the app
+again. Step by step: [install guide, "Updating"](https://github.com/gbourgarel/opengpx-trainer/blob/main/docs/install.md#updating-to-a-new-version).
+Your rides and settings are kept.
 
 ## If something goes wrong
 
