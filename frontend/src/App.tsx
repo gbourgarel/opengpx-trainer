@@ -10,6 +10,7 @@ import { lostSensorText } from './sensorAlert'
 import { SimulatorPanel } from './components/SimulatorPanel'
 import { FeedbackDialog } from './components/FeedbackDialog'
 import { UploadPrompt } from './components/UploadPrompt'
+import { QuickStart } from './components/QuickStart'
 import type { WindSetting } from './wind'
 import { RidePage, type ActiveRide } from './pages/RidePage'
 import { useLive } from './useLive'
@@ -160,6 +161,7 @@ export default function App() {
   const sessionId = tel.session_id
   const { mode, workout_id: workoutId, route_id: routeId } = tel
   const routeReversed = !!tel.route_reversed
+  const freeRide = !!tel.free_ride
   // Until it is rebuilt, the Ride tab shows the ride's head from the telemetry alone (Pause /
   // Stop always reachable), with this error and a Retry if the rebuild failed.
   const [restoreError, setRestoreError] = useState<{ sessionId: string; message: string } | null>(null)
@@ -172,7 +174,9 @@ export default function App() {
     const workout = () =>
       api.sessionWorkout().then(({ workout_rev, ...w }) => ({ workout: w as Workout, workoutRev: workout_rev }))
     const load =
-      mode === 'erg' && workoutId != null
+      mode === 'erg' && workoutId == null && freeRide
+        ? Promise.resolve({ sessionId, mode } as ActiveRide) // free ride: nothing to load
+        : mode === 'erg' && workoutId != null
         ? workout().then((w) => ({ sessionId, mode, ...w }) as ActiveRide)
         : mode === 'gpx' && routeId != null
           ? Promise.all([api.route(routeId, routeReversed), workoutId != null ? workout() : Promise.resolve(undefined)]).then(
@@ -187,7 +191,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [sessionId, mode, workoutId, routeId, routeReversed, active?.sessionId, restoreTry])
+  }, [sessionId, mode, workoutId, routeId, routeReversed, freeRide, active?.sessionId, restoreTry])
 
   // The rider skipped / extended a step (here or on another device): reload the session's
   // copy of the workout so the profile, the total time and the step list follow.
@@ -234,6 +238,18 @@ export default function App() {
         setActive({ sessionId: res.session_id, mode: 'gpx', route: r, workout: w })
         setTab('ride')
       })
+      .catch((e) => setError(e.message))
+
+  // "Start a ride" on the Ride tab (QuickStart)
+  const startRouteById = (id: number, reverse: boolean, w: Workout | undefined, wind: WindSetting, air: RideAir) =>
+    api
+      .route(id, reverse)
+      .then((r) => startRoute(r, w, wind, air, 0))
+      .catch((e) => setError(e.message))
+  const startFree = (watts: number) =>
+    api
+      .start({ mode: 'erg', free_ride_w: watts })
+      .then((res) => setActive({ sessionId: res.session_id, mode: 'erg' }))
       .catch((e) => setError(e.message))
 
   return (
@@ -329,6 +345,16 @@ export default function App() {
               setRestoreTry((n) => n + 1)
             }}
             onStop={stopRide}
+            quickStart={
+              <QuickStart
+                ftpW={profile?.ftp_w}
+                canStart={!!hub}
+                onWorkout={startWorkout}
+                onRoute={startRouteById}
+                onFree={startFree}
+                onMoreOptions={() => setTab('routes')}
+              />
+            }
           />
         )}
         {tab === 'workouts' && <WorkoutsPage profile={profile} canStart={!!hub} onStart={startWorkout} />}

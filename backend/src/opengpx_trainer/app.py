@@ -362,6 +362,8 @@ class StartBody(BaseModel):
     relative_humidity: float | None = Field(None, ge=0.0, le=1.0)
     # GPX rides: start this far along the route (in the direction ridden), up to its end
     start_m: float = Field(0.0, ge=0.0)
+    # ERG without workout_id: a free ride at this power (W), changed during the ride
+    free_ride_w: float | None = Field(None, ge=0.0, le=2000.0)
 
 
 class FeedbackBody(BaseModel):
@@ -814,8 +816,10 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     @app.post("/api/session/start")
     def start_session(body: StartBody):
         workout = route = None
-        # ERG needs a workout; GPX needs a route and may also follow a workout (mixed mode)
-        if body.mode == "erg" or body.workout_id is not None:
+        # ERG needs a workout (or is a free ride); GPX needs a route and may also follow a
+        # workout (mixed mode)
+        free_ride = body.mode == "erg" and body.workout_id is None and body.free_ride_w is not None
+        if (body.mode == "erg" and not free_ride) or body.workout_id is not None:
             d = st.storage.get_workout(body.workout_id or -1)
             if d is None:
                 raise HTTPException(404, "Workout not found")
@@ -844,6 +848,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
                 temperature_c=body.temperature_c if gpx else None,
                 relative_humidity=body.relative_humidity if gpx else None,
                 start_m=body.start_m if gpx else 0.0,
+                free_ride_w=body.free_ride_w if free_ride else None,
             )
             st.session.checkpoint = RideCheckpoint(
                 st.storage.checkpoints_dir / f"{st.session.id}.jsonl"

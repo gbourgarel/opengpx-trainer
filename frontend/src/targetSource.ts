@@ -1,7 +1,7 @@
 // What sets the trainer target right now, and which value the ride controls and the ↑ / ↓ keys
 // change for it. Pure functions (checked with a Node script, no test runner in the frontend).
 //
-// * ERG ride: the workout (× intensity).
+// * ERG ride: the workout (× intensity); a free ride (ERG without workout): the rider's watts.
 // * GPX ride, manual mode: the rider's watts (also overrides a workout that is not over).
 // * GPX + workout while it lasts: the workout (× intensity), except in its free-ride steps
 //   (no target of their own), where the slope curve (× effort) sets it.
@@ -21,8 +21,9 @@ export function targetSource(o: {
   /** the workout step being ridden */
   step?: Step
 }): TargetSource {
-  if (o.mode === 'erg') return 'workout'
-  if (o.targetMode === 'manual' && o.manualTargetW != null) return 'manual'
+  const manual = o.targetMode === 'manual' && o.manualTargetW != null
+  if (o.mode === 'erg') return manual ? 'manual' : 'workout' // manual: a free ride
+  if (manual) return 'manual'
   if (o.workoutActive) return o.step && o.step.start == null ? 'free-ride' : 'workout'
   return o.targetMode === 'sim' ? 'sim' : 'slope'
 }

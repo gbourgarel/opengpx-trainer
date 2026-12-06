@@ -15,6 +15,11 @@ export const checks = {
     assert.equal(targetSource({ mode: 'gpx', targetMode: 'sim', workoutActive: true, step: steady }), 'workout')
     assert.equal(targetSource({ mode: 'gpx', targetMode: 'sim', workoutActive: true, step: free }), 'free-ride')
   },
+  'a free ride (ERG without workout): the rider sets the watts, the arrows change them': () => {
+    const src = targetSource({ mode: 'erg', targetMode: 'manual', manualTargetW: 150, workoutActive: false })
+    assert.equal(src, 'manual')
+    assert.equal(keyField(src), 'manual_target_w')
+  },
   'the other sources are unchanged': () => {
     assert.equal(targetSource({ mode: 'erg', targetMode: 'sim', workoutActive: true }), 'workout')
     assert.equal(targetSource({ mode: 'gpx', targetMode: 'slope', workoutActive: false }), 'slope')

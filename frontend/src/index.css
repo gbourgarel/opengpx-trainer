@@ -1342,3 +1342,58 @@ b.warn {
     margin-right: 0;
   }
 }
+
+/* "Start a ride" on the Ride tab (QuickStart) */
+.card.empty.has-quick-start {
+  text-align: left;
+}
+.quick-start {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.qs-grid {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: center;
+}
+.qs-grid > label {
+  color: var(--muted);
+}
+.qs-grid select {
+  width: 100%;
+  max-width: 560px;
+}
+.qs-route {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.qs-route label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.qs-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.qs-free {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.qs-watts {
+  font-size: 20px;
+  min-width: 72px;
+  text-align: center;
+}
+button.big {
+  font-size: 16px;
+  padding: 10px 22px;
+}

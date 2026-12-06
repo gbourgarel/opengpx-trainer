@@ -671,3 +671,17 @@ def test_stop_without_saving_records_nothing(client):
     assert client.post("/api/session/stop?save=false").json() == {"saved": None}
     assert client.get("/api/rides").json() == []
     assert not list(client.st.storage.rides_dir.glob("*.fit"))
+
+
+def test_free_ride_is_started_and_adjusted(client):
+    c = client
+    assert c.post("/api/devices/connect", json={"kind": "simulator"}).status_code == 200
+    r = c.post("/api/session/start", json={"mode": "erg", "free_ride_w": 140})
+    assert r.status_code == 200 and r.json()["name"] == "Free ride"
+    s = c.st.session
+    assert s.free_ride and s.manual_target_w == 140
+    assert c.post("/api/session/adjust", json={"manual_target_w": 160}).status_code == 200
+    assert s.manual_target_w == 160
+    # without free_ride_w, ERG still needs a workout
+    c.post("/api/session/stop?save=false")
+    assert c.post("/api/session/start", json={"mode": "erg"}).status_code == 404

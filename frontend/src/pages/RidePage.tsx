@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { api, type Profile, type RouteDetail, type Telemetry, type Workout } from '../api'
 import { BatteryWarning } from '../components/BatteryWarning'
 import { CalibrationOffer } from '../components/Calibration'
@@ -76,8 +76,11 @@ export function RidePage({
   restoreError,
   onRetryRestore,
   onStop,
+  quickStart,
 }: {
   tel: Telemetry
+  /** "Start a ride", shown when no ride is running */
+  quickStart: ReactNode
   active: ActiveRide | null
   profile: Profile | null
   wake: WakeLockStatus
@@ -193,9 +196,10 @@ export function RidePage({
 
   if (!inSession || !active) {
     return (
-      <div className="card empty">
-        <h2>No ride in progress</h2>
-        <p>Pick a workout (ERG mode) or a GPX route (Slope ERG) to start.</p>
+      <div className="card empty has-quick-start">
+        <h2>Start a ride</h2>
+        {tel.state === 'disconnected' && <p className="muted">Connect the sensors first (top right).</p>}
+        {quickStart}
         {tel.state !== 'disconnected' && (
           <div className="row">
             <Metric label="Power" value={tel.power_w} unit="W" sub={tel.power_source} />
@@ -216,8 +220,8 @@ export function RidePage({
   const remainingDist = route && routePos != null ? route.distance_m - routePos : null
   const lap = tel.lap ?? 1
   // under the power dial: where the target comes from (GPX rides; in ERG it is the workout)
-  const sourceLabel = tel.mode === 'gpx' ? SOURCE_LABEL[source] : undefined
-  const modeLabel = tel.mode === 'erg' ? 'ERG workout' : workout ? 'GPX + workout' : tel.target_mode === 'sim' ? 'GPX · Sim' : 'GPX · Slope ERG'
+  const sourceLabel = tel.mode === 'gpx' || tel.free_ride ? SOURCE_LABEL[source] : undefined
+  const modeLabel = tel.free_ride ? 'Free ride · ERG' : tel.mode === 'erg' ? 'ERG workout' :workout ? 'GPX + workout' : tel.target_mode === 'sim' ? 'GPX · Sim' : 'GPX · Slope ERG'
 
   // head (title, badges, pause/stop) and controls, laid out by RideCockpit
   const head = (

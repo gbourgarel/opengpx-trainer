@@ -3,6 +3,8 @@
 Modes
 -----
 * ``erg``: target power from a structured workout x intensity %. Virtual speed on flat road.
+* ``erg`` without a workout (free ride): the rider sets the target in watts
+  (``target_mode="manual"``); flat road, no end (the rider stops it).
 * ``gpx``: Slope ERG; target power from the grade->power curve on the look-ahead grade x effort %
   (``target_mode="slope"``), or set directly by the rider in watts (``target_mode="manual"``).
   Virtual speed comes from the dynamic model fed with
@@ -211,9 +213,10 @@ class RideSession:
         temperature_c: float | None = None,
         relative_humidity: float | None = None,
         start_m: float = 0.0,
+        free_ride_w: float | None = None,
     ):
-        if mode == "erg" and workout is None:
-            raise ValueError("ERG mode needs a workout")
+        if mode == "erg" and workout is None and free_ride_w is None:
+            raise ValueError("ERG mode needs a workout, or the power of a free ride")
         if mode == "gpx" and route is None:
             raise ValueError("GPX mode needs a route")
         self.hub = hub
@@ -223,7 +226,7 @@ class RideSession:
         self.route = route
         if name is None:
             parts = [x.name for x in (route, workout) if x is not None]
-            name = " · ".join(parts) or "Ride"
+            name = " · ".join(parts) or ("Free ride" if mode == "erg" else "Ride")
         self.name = name
         # identify the ride so any client (after a reload, another device) can rebuild its view
         self.id = uuid.uuid4().hex
@@ -241,6 +244,9 @@ class RideSession:
         # GPX: grade curve, rider-set watts, or the trainer simulating the grade
         self.target_mode: TargetMode = "slope"
         self.manual_target_w: float | None = None
+        if self.free_ride:  # free ride: the rider's watts, changed with +/- during the ride
+            self.target_mode = "manual"
+            self.manual_target_w = max(0.0, min(float(free_ride_w), MAX_MANUAL_TARGET_W))
         self.trainer_effect_pct = DEFAULT_TRAINER_EFFECT_PCT  # Sim: share of the grade sent
         self.sim_grade: float | None = None  # Sim: the grade last sent to the trainer
         self.curve = profile.grade_power_curve()
@@ -361,8 +367,8 @@ class RideSession:
                 self.manual_target_w = float(5 * round(current / 5))
             self.target_mode = target_mode
         if manual_target_w is not None:
-            if self.mode != "gpx":
-                raise ValueError("manual_target_w only applies to GPX rides")
+            if self.mode != "gpx" and not self.free_ride:
+                raise ValueError("manual_target_w only applies to GPX rides and free rides")
             self.manual_target_w = max(0.0, min(float(manual_target_w), MAX_MANUAL_TARGET_W))
             self.target_mode = "manual"
         if intensity_pct is not None:
@@ -528,6 +534,11 @@ class RideSession:
         return {"remaining_workout_distance_m": round(max(0.0, left))}
 
     @property
+    def free_ride(self) -> bool:
+        """ERG at a power the rider sets, without workout nor route."""
+        return self.mode == "erg" and self.workout is None
+
+    @property
     def workout_done(self) -> bool:
         return self.workout is not None and self.elapsed_s >= self.workout.duration_s
 
@@ -538,7 +549,7 @@ class RideSession:
 
     def _target(self, dt: float) -> float | None:
         ftp = self.profile.ftp_w
-        if self.mode == "erg":
+        if self.mode == "erg" and not self.free_ride:
             return self._workout_target()
         if self.target_mode == "manual" and self.manual_target_w is not None:
             # applied immediately (no ramp); keep the limiter in sync so going back to
@@ -726,6 +737,7 @@ class RideSession:
             # sensors that went silent during the ride: [{"role", "since" (unix s)}]
             "lost_sensors": self._lost,
             "mode": self.mode,
+            "free_ride": self.free_ride,
             "state": self.state,
             "name": self.name,
             "elapsed_s": round(self.elapsed_s, 2),

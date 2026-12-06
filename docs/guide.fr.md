@@ -65,6 +65,16 @@ Devices, ou sortie en pause. Une fenêtre te guide : pédale jusqu'à la vitesse
 arrête de pédaler et laisse la roue ralentir seule. Un capteur de puissance peut de même faire
 son **zéro** (zero offset) : pieds déclipsés, manivelles immobiles.
 
+## Démarrer vite (onglet Ride)
+
+Quand aucune sortie n'est en cours, l'onglet **Ride** propose **Start a ride** : choisis une
+séance (**Workout**) et / ou un parcours (**Route**, + **Reverse**) déjà importés, puis clique
+sur le bouton. Un parcours part du début, avec le vent et l'air de la dernière fois ; les
+autres options sont dans l'onglet Routes. Sans séance ni parcours, c'est une **Free ride**
+(sortie libre) : le home trainer tient une puissance que tu règles (60 % de ta FTP au départ),
+modifiable pendant la sortie avec les boutons **Target** ou ↑ / ↓ ; elle s'arrête quand tu
+cliques sur Stop.
+
 ## Rouler sur un parcours (GPX)
 
 1. Onglet **Routes (GPX)** : **Import GPX** (ou glisse des fichiers `.gpx` sur la page). Pour

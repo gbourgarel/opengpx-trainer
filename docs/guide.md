@@ -56,6 +56,15 @@ says so before the ride; it can also be done from Profile → Devices, or with t
 A dialog guides you: pedal up to the speed shown, then stop pedalling and let the wheel coast.
 A power meter can likewise get its **zero offset**: unclip, cranks still.
 
+## Starting quickly (Ride tab)
+
+When no ride is running, the **Ride** tab has **Start a ride**: pick a **Workout** and / or a
+**Route** (+ **Reverse**) already imported, and click the button. A route starts from its
+beginning, with the wind and air you used last time; the Routes tab has the other options.
+With neither, it is a **Free ride**: the trainer holds a power you set (60 % of your FTP to
+begin with), changed with the **Target** buttons or ↑ / ↓ during the ride; it ends when you
+click Stop.
+
 ## Riding a route (GPX)
 
 1. **Routes (GPX)** tab: **Import GPX** (or drop `.gpx` files onto the page). To try, a

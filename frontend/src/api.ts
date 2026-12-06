@@ -242,6 +242,8 @@ export interface Telemetry {
   simulator_offered?: boolean
   devices?: Record<'trainer' | 'power_meter' | 'heart_rate', DeviceStatus>
   mode?: 'erg' | 'gpx'
+  /** ERG without workout: the rider sets the power (manual_target_w) */
+  free_ride?: boolean
   name?: string
   elapsed_s?: number
   power_w?: number | null
@@ -384,6 +386,8 @@ export const api = {
     relative_humidity?: number
     /** GPX: start this far along the route (m) */
     start_m?: number
+    /** ERG without workout: a free ride at this power (W) */
+    free_ride_w?: number
   }) =>
     req<{ ok: boolean; name: string; session_id: string }>('POST', '/api/session/start', body),
   workout: (id: number) => req<Workout>('GET', `/api/workouts/${id}`),

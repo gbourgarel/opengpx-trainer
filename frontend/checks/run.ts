@@ -10,6 +10,7 @@ import { checks as mapTiles } from './mapTiles.check.ts'
 import { checks as numberDraft } from './numberDraft.check.ts'
 import { checks as nudge } from './nudge.check.ts'
 import { checks as profile } from './profile.check.ts'
+import { checks as quickStart } from './quickStart.check.ts'
 import { checks as route3d } from './route3d.check.ts'
 import { checks as routeStart } from './routeStart.check.ts'
 import { checks as stepCues } from './stepCues.check.ts'
@@ -18,7 +19,7 @@ import { checks as tiles } from './tiles.check.ts'
 import { checks as zones } from './zones.check.ts'
 
 type Check = Record<string, () => void | Promise<void>>
-const groups: Record<string, Check> = { battery, calibration, feedback, feedbackAsked, fileDrop, help, mapTiles, numberDraft, nudge, profile, route3d, routeStart, stepCues, targetSource, tiles, zones }
+const groups: Record<string, Check> = { battery, calibration, feedback, feedbackAsked, fileDrop, help, mapTiles, numberDraft, nudge, profile, quickStart, route3d, routeStart, stepCues, targetSource, tiles, zones }
 
 let failed = 0
 for (const [group, checks] of Object.entries(groups)) {

@@ -1220,3 +1220,27 @@ def test_part_way_start_with_a_workout_loops_back_through_the_start():
     t, tel = _ride(h, s2, 60, watts=300)
     assert tel["lap"] >= 2  # went past the route's end and on from its start
     assert tel["route_position_m"] < route.total_distance_m
+
+
+def test_free_ride_holds_the_riders_power_until_stopped():
+    h = FakeHub()
+    s = RideSession(h, Profile(ftp_w=250, power_match=False), "erg", free_ride_w=150)
+    assert s.name == "Free ride" and s.free_ride
+    t = 1000.0
+    for _ in range(40):
+        h.feed(trainer=150, pm=150)
+        tel = s.tick(t := t + 0.25)
+    assert s.state == "running" and tel["free_ride"] and tel["target_mode"] == "manual"
+    assert tel["target_w"] == 150 and h.targets[-1] == 150
+    assert tel["speed_kmh"] > 0  # virtual speed on the flat
+    s.adjust(manual_target_w=175)  # +/- and arrows during the ride
+    tel = s.tick(t := t + 0.25)
+    assert tel["target_w"] == 175
+    for _ in range(4 * 600):  # 10 min: a free ride has no end of its own
+        h.feed(trainer=175, pm=175)
+        s.tick(t := t + 0.25)
+    assert s.state == "running"
+    with pytest.raises(ValueError):
+        s.adjust(target_mode="slope")  # no route
+    with pytest.raises(ValueError):
+        RideSession(h, Profile(), "erg")  # ERG still needs a workout or a power

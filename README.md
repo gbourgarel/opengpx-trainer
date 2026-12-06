@@ -33,6 +33,10 @@ and heart-rate sensors on either protocol.
   (with a workout, the route loops back through its start as usual). A
   route can be ridden **in reverse** (*Reverse*, next to the wind when
   starting it): a climb becomes its descent; the map and profile follow the direction chosen.
+* **Start a ride** on the Ride tab: a workout and / or a route from the libraries in one click
+  (a route from its start, with the wind and air last used), or a **free ride**: ERG at a power
+  set by hand (60 % FTP to begin with, ± and ↑ / ↓ during the ride), virtual speed on the flat,
+  until Stop.
 * **Workout on a route**: a GPX ride can follow a workout. The workout sets the target, the route
   gives speed and position, and the route loops while the workout lasts; its free-ride steps
   are in Slope ERG. The ride controls name what sets the target (*Workout* or *Slope ERG*, or
