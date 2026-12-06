@@ -9,8 +9,9 @@ trainer's Supported Power Range when it has one. Free ride uses the FTMS indoor-
 at 0 % grade, Sim mode the same with the route's grade. FTMS has no rider-weight command (the
 User Data Service would need a consent procedure few trainers implement), so the user
 configuration is not sent over BLE. Heart-rate straps give R-R intervals, power meters the
-L/R balance, into the same readings as over ANT+. The Battery Level, when a device has one,
-goes into the sensor's identity (shown before / after a ride, written in the FIT).
+L/R balance, into the same readings as over ANT+. The Device Information (maker, model, serial
+number, firmware) and the Battery Level, when a device has them, go into the sensor's identity
+(the battery shown before / after a ride, both written in the FIT).
 """
 
 from __future__ import annotations
@@ -195,7 +196,21 @@ class BleHub(SensorHub):
 
             await client.start_notify(bp.INDOOR_BIKE_DATA, on_bike)
 
+        await self._device_information(client, dev)
         await self._battery(client, dev)
+
+    async def _device_information(self, client, dev: BleDevice) -> None:
+        """Device Information (optional service, every string optional): read once per
+        connection, so the FIT tells which strap / meter it was."""
+        raw: dict[str, bytes] = {}
+        for uuid in bp.DEVICE_INFORMATION:
+            with contextlib.suppress(Exception):  # missing, or not readable on this OS
+                raw[uuid] = bytes(await client.read_gatt_char(uuid))
+        info = bp.parse_device_information(raw)
+        log.info("BLE: %s: device information %s", dev.name or dev.ble_id, info)
+        with self._lock:
+            for role in dev.roles:
+                self.devices[role].identity.merge(info)
 
     async def _battery(self, client, dev: BleDevice) -> None:
         """Battery Level (optional service): read now, then follow its notifications if the

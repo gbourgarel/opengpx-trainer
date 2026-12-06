@@ -6,15 +6,20 @@
   Control Point (0x2AD9), used for ERG (target power) and simulation control, and the
   Supported Power Range (0x2AD8), which bounds the targets sent.
 * Battery Service (0x180F): Battery Level (0x2A19), in %, on any of the devices.
+* Device Information Service (0x180A): manufacturer, model, serial number, revisions, for
+  the sensor's FIT ``device_info``.
 
 All multi-byte fields are little-endian.
 """
 
 from __future__ import annotations
 
+import re
 import struct
 import time
 from dataclasses import dataclass
+
+from ..ant.profiles import SensorIdentity
 
 
 def uuid16(short: int) -> str:
@@ -32,6 +37,21 @@ INDOOR_BIKE_DATA = uuid16(0x2AD2)
 FTMS_CONTROL_POINT = uuid16(0x2AD9)
 SUPPORTED_POWER_RANGE = uuid16(0x2AD8)
 BATTERY_LEVEL = uuid16(0x2A19)
+# Device Information Service (0x180A): UTF-8 strings, each optional
+MANUFACTURER_NAME = uuid16(0x2A29)
+MODEL_NUMBER = uuid16(0x2A24)
+SERIAL_NUMBER = uuid16(0x2A25)
+HARDWARE_REVISION = uuid16(0x2A27)
+FIRMWARE_REVISION = uuid16(0x2A26)
+SOFTWARE_REVISION = uuid16(0x2A28)
+DEVICE_INFORMATION = (
+    MANUFACTURER_NAME,
+    MODEL_NUMBER,
+    SERIAL_NUMBER,
+    HARDWARE_REVISION,
+    FIRMWARE_REVISION,
+    SOFTWARE_REVISION,
+)
 
 # which role(s) a device can fill, from the services it advertises
 SERVICE_ROLES = {
@@ -151,6 +171,77 @@ class CrankCadence:
 def parse_battery_level(data: bytes) -> int | None:
     """Battery Level: one uint8, 0-100 %; anything else is not a level."""
     return data[0] if len(data) >= 1 and data[0] <= 100 else None
+
+
+# --- Device Information --------------------------------------------------------------------
+# FIT manufacturer ids (the same as ANT+) of makers of Bluetooth sensors, by the start of the
+# Manufacturer Name string they send, lower case without spaces ("Polar Electro Oy" -> polar)
+FIT_MANUFACTURERS = {
+    "garmin": 1,
+    "saris": 9,
+    "suunto": 23,
+    "wahoo": 32,
+    "4iiii": 51,
+    "stages": 69,
+    "scosche": 83,
+    "elite": 86,
+    "tacx": 89,
+    "magene": 107,
+    "igpsport": 115,
+    "thinkrider": 116,
+    "polar": 123,
+    "cycplus": 132,
+    "coospo": 135,
+    "lezyne": 258,
+    "zwift": 260,
+    "favero": 263,
+    "bryton": 267,
+    "jetblack": 293,
+    "coros": 294,
+    "whoop": 305,
+    "decathlon": 310,
+}
+
+
+def _text(data: bytes | None) -> str | None:
+    if not data:
+        return None
+    s = data.split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+    return s or None
+
+
+def fit_manufacturer(name: str) -> int | None:
+    key = "".join(c for c in name.lower() if c.isalnum())
+    return next((v for k, v in FIT_MANUFACTURERS.items() if key.startswith(k)), None)
+
+
+def parse_device_information(raw: dict[str, bytes]) -> SensorIdentity:
+    """Device Information strings (characteristic uuid -> value read; missing ones left out)
+    in FIT terms: the maker as a FIT manufacturer id when known, else in the product name;
+    the serial number when it is a number fitting in 32 bits; the firmware (else software)
+    revision "major.minor..." as major + minor / 100 (FIT scale); a numeric hardware
+    revision."""
+    text = {k: _text(v) for k, v in raw.items()}
+    maker, model = text.get(MANUFACTURER_NAME), text.get(MODEL_NUMBER)
+    out = SensorIdentity()
+    if maker is not None:
+        out.manufacturer = fit_manufacturer(maker)
+    if out.manufacturer is None and maker is not None:
+        out.product_name = f"{maker} {model}" if model else maker
+    else:
+        out.product_name = model
+    serial = text.get(SERIAL_NUMBER)
+    if serial is not None and serial.isdigit() and 0 < int(serial) < 2**32:
+        out.serial_number = int(serial)
+    hw = text.get(HARDWARE_REVISION)
+    if hw is not None and hw.isdigit() and int(hw) <= 0xFF:
+        out.hardware_version = int(hw)
+    for uuid in (FIRMWARE_REVISION, SOFTWARE_REVISION):
+        m = re.search(r"(\d+)(?:\.(\d+))?", text.get(uuid) or "")
+        if m and (minor := int(m[2] or 0)) < 100 and int(m[1]) < 600:  # uint16 / 100
+            out.software_version = int(m[1]) + minor / 100
+            break
+    return out
 
 
 # --- FTMS: indoor bike data ----------------------------------------------------------------

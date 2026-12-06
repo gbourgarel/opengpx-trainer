@@ -197,6 +197,9 @@ class SensorIdentity:
     battery_voltage: float | None = None
     battery_status: int | None = None  # FIT battery_status: 1 new ... 5 critical
     battery_level: int | None = None  # % (BLE Battery Service; ANT+ gives a status instead)
+    # model as text (BLE Device Information), with the maker's name when it has no FIT id;
+    # used in the FIT when the sensor has no advertised name
+    product_name: str | None = None
 
     def merge(self, part: SensorIdentity) -> None:
         """Take the fields ``part`` (one decoded page) carries."""

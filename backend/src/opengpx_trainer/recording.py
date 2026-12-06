@@ -107,9 +107,9 @@ def device_info_messages(sensors: list[UsedSensor], timestamp_s: float) -> list[
                 m.ant_device_number = u.device_number
         else:
             m.source_type = SourceType.BLUETOOTH_LOW_ENERGY
-        if u.name:
-            m.product_name = u.name[:20]
         i = u.identity
+        if product_name := u.name or i.product_name:
+            m.product_name = product_name[:20]
         if i.manufacturer is not None:
             m.manufacturer = i.manufacturer
         if i.product is not None:

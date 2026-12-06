@@ -158,3 +158,63 @@ def test_simulator_can_report_a_low_power_meter_battery():
     h.update_settings(pm_battery_low=True)
     h.step()
     assert h.status()["power_meter"]["battery"]["status"] == 4
+
+
+def test_ble_device_information_in_fit_terms():
+    from opengpx_trainer.ble import protocols as bp
+
+    # strings as a Polar H10 sends them (manufacturer, model, serial, revisions)
+    polar = bp.parse_device_information(
+        {
+            bp.MANUFACTURER_NAME: b"Polar Electro Oy",
+            bp.MODEL_NUMBER: b"H10\0",
+            bp.SERIAL_NUMBER: b"C7A1B2C3",  # not a number: left out
+            bp.HARDWARE_REVISION: b"39044024.10",  # not a small number: left out
+            bp.FIRMWARE_REVISION: b"3.1.1",
+        }
+    )
+    assert (polar.manufacturer, polar.product_name) == (123, "H10")
+    assert (polar.serial_number, polar.hardware_version) == (None, None)
+    assert polar.software_version == pytest.approx(3.01)
+    # a maker without FIT id stays readable in the product name
+    other = bp.parse_device_information(
+        {
+            bp.MANUFACTURER_NAME: b"Acme Sensors",
+            bp.MODEL_NUMBER: b"HR-1",
+            bp.SERIAL_NUMBER: b"123456",
+            bp.HARDWARE_REVISION: b"2",
+            bp.SOFTWARE_REVISION: b"V12",
+        }
+    )
+    assert (other.manufacturer, other.product_name) == (None, "Acme Sensors HR-1")
+    assert (other.serial_number, other.hardware_version) == (123456, 2)
+    assert other.software_version == 12
+    assert bp.parse_device_information({}) == SensorIdentity()
+    assert bp.fit_manufacturer("Wahoo Fitness") == 32
+    assert bp.fit_manufacturer("Garmin International") == 1
+
+
+def test_ble_hub_reads_the_device_information_into_the_fit(tmp_path):
+    import asyncio
+
+    from opengpx_trainer.ble import protocols as bp
+    from opengpx_trainer.ble.ble_hub import BleDevice, BleHub
+
+    values = {bp.MANUFACTURER_NAME: b"Polar Electro Oy", bp.MODEL_NUMBER: b"H10"}
+
+    class Client:
+        async def read_gatt_char(self, uuid):
+            if uuid not in values:
+                raise RuntimeError("characteristic not found")
+            return bytearray(values[uuid])
+
+    h = BleHub({"heart_rate": ("H", None)})  # no advertised name kept
+    asyncio.run(h._device_information(Client(), BleDevice("H", None, {"heart_rate"})))
+    d = h.devices["heart_rate"]
+    t0 = 1_795_000_000.0
+    rec = Recorder()
+    rec.sensor_seen("heart_rate", "ble", None, d.name, d.identity, t0)
+    _ride(rec, t0)
+    msgs = [r.message for r in FitFile.from_file(str(rec.write_fit(tmp_path / "r.fit"))).records]
+    hr = [m for m in msgs if isinstance(m, DeviceInfoMessage)][1]
+    assert (hr.source_type, hr.manufacturer, hr.product_name) == (3, 123, "H10")
