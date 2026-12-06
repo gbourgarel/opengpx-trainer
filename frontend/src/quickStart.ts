@@ -30,3 +30,15 @@ export function defaultFreeRideW(ftpW: number | null | undefined): number {
   const ftp = ftpW && ftpW > 0 ? ftpW : 250
   return 5 * Math.round((0.6 * ftp) / 5)
 }
+
+/** "Ride again": what a past ride was, as one line (route, direction, workout) and its kind. */
+export function rideAgainText(a: {
+  route_name: string | null
+  workout_name: string | null
+  start: { mode: string; reverse?: boolean }
+}): { name: string; kind: string } {
+  const route = a.route_name != null ? `${a.route_name}${a.start.reverse ? ' (reverse)' : ''}` : null
+  const name = [route, a.workout_name].filter((x) => x != null).join(' + ')
+  const kind = a.start.mode === 'erg' ? 'ERG' : a.workout_name != null ? 'GPX + workout' : 'GPX'
+  return { name, kind }
+}

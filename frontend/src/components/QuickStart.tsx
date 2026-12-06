@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, fmtTime, type RideAir, type RouteSummary, type Workout } from '../api'
-import { QUICK_HINT, QUICK_LABEL, defaultFreeRideW, quickKind } from '../quickStart'
+import { api, fmtTime, type RideAgain, type RideAir, type RouteSummary, type StartRequest, type Workout } from '../api'
+import { QUICK_HINT, QUICK_LABEL, defaultFreeRideW, quickKind, rideAgainText } from '../quickStart'
 import { compassName, loadAir, loadWind, type WindSetting } from '../wind'
 
 const STEP_W = 5
@@ -17,6 +17,7 @@ export function QuickStart({
   onWorkout,
   onRoute,
   onFree,
+  onAgain,
   onMoreOptions,
 }: {
   ftpW: number | null | undefined
@@ -24,8 +25,11 @@ export function QuickStart({
   onWorkout: (w: Workout) => Promise<unknown>
   onRoute: (routeId: number, reverse: boolean, w: Workout | undefined, wind: WindSetting, air: RideAir) => Promise<unknown>
   onFree: (watts: number) => Promise<unknown>
+  /** "Ride again": start a past ride as it was started (from the route's start) */
+  onAgain: (start: StartRequest) => Promise<unknown>
   onMoreOptions: () => void
 }) {
+  const [again, setAgain] = useState<RideAgain[]>([])
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [routes, setRoutes] = useState<RouteSummary[]>([])
   const [workoutId, setWorkoutId] = useState<number | null>(null)
@@ -40,6 +44,7 @@ export function QuickStart({
   useEffect(() => {
     api.workouts().then(setWorkouts).catch(() => {})
     api.routes().then(setRoutes).catch(() => {})
+    api.rideAgain().then(setAgain).catch(() => {})
   }, [])
 
   const workout = workouts.find((w) => w.id === workoutId)
@@ -66,6 +71,10 @@ export function QuickStart({
     setBusy(true)
     const p = kind === 'free' ? onFree(watts) : route ? onRoute(route.id, reverse, workout, wind, air) : onWorkout(workout!)
     p.finally(() => setBusy(false))
+  }
+  const startAgain = (a: RideAgain) => {
+    setBusy(true)
+    onAgain(a.start).finally(() => setBusy(false))
   }
 
   return (
@@ -132,6 +141,29 @@ export function QuickStart({
         </button>
       </div>
       {kind === 'free' && <small className="muted">{QUICK_HINT.free}.</small>}
+      {again.length > 0 && (
+        <div className="ride-again">
+          <h3>Ride again</h3>
+          {again.map((a) => {
+            const { name, kind: what } = rideAgainText(a)
+            const day = new Date(a.last_started_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+            return (
+              <div key={JSON.stringify([a.start.workout_id, a.start.route_id, a.start.reverse])} className="again-row">
+                <span className="again-name" title={name}>
+                  {name}
+                </span>
+                <small className="muted">
+                  {what} · {day}
+                  {a.last_duration_s != null && ` · ${fmtTime(a.last_duration_s)}`}
+                </small>
+                <button disabled={!canStart || busy} title={canStart ? 'Start it again, from the start of the route, in the same conditions' : 'Connect sensors first'} onClick={() => startAgain(a)}>
+                  Start
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

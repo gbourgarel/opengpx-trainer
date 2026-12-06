@@ -721,3 +721,53 @@ def test_free_ride_is_started_and_adjusted(client):
     # without free_ride_w, ERG still needs a workout
     c.post("/api/session/stop?save=false")
     assert c.post("/api/session/start", json={"mode": "erg"}).status_code == 404
+
+
+def _ride_and_save(c, body: dict) -> None:
+    """Start a ride with ``body``, record a minute, save it."""
+    import datetime as dt
+
+    from tests.test_checkpoint import samples
+
+    assert c.post("/api/session/start", json=body).status_code == 200
+    s = c.st.session
+    with c.st.session_lock:
+        s.started_at = dt.datetime.now(dt.UTC)
+        for smp in samples(60):
+            s.recorder.add(smp)
+    assert c.post("/api/session/stop").json()["saved"] is not None
+
+
+def test_ride_again_lists_the_last_distinct_rides(client):
+    from tests.test_gpx_workouts import make_gpx
+
+    c = client
+    assert c.post("/api/devices/connect", json={"kind": "simulator"}).status_code == 200
+    wid = c.post("/api/workouts/import", files={"file": ("w.zwo", ZWO)}).json()["id"]
+    rid = c.post("/api/routes/import", files={"file": ("r.gpx", make_gpx())}).json()["id"]
+    gpx = {"mode": "gpx", "route_id": rid, "reverse": True, "wind_kmh": 12, "wind_from_deg": 270}
+    _ride_and_save(c, {"mode": "erg", "workout_id": wid})
+    _ride_and_save(c, gpx)
+    _ride_and_save(c, {"mode": "erg", "free_ride_w": 150})  # free rides: not listed
+    _ride_and_save(c, {"mode": "erg", "workout_id": wid})  # the same again: listed once
+
+    again = c.get("/api/rides/again").json()
+    assert [(a["start"]["workout_id"], a["start"]["route_id"]) for a in again] == [
+        (wid, None),
+        (None, rid),
+    ]
+    route_ride = again[1]
+    assert route_ride["route_name"] and route_ride["workout_name"] is None
+    assert route_ride["last_duration_s"] == 59
+    start = route_ride["start"]
+    assert (start["reverse"], start["wind_kmh"], start["wind_from_deg"]) == (True, 12, 270)
+    assert start["temperature_c"] == 15.0  # standard air: none was given
+
+    # the start request starts it again as it was
+    assert c.post("/api/session/start", json=start).status_code == 200
+    s = c.st.session
+    assert (s.route_id, s.route_reversed, s.wind_kmh) == (rid, True, 12)
+    c.post("/api/session/stop?save=false")
+
+    c.delete(f"/api/workouts/{wid}")  # gone from the library: no longer offered
+    assert [a["start"]["route_id"] for a in c.get("/api/rides/again").json()] == [rid]

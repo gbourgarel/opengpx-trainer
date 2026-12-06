@@ -73,7 +73,8 @@ sur le bouton. Un parcours part du début, avec le vent et l'air de la dernière
 autres options sont dans l'onglet Routes. Sans séance ni parcours, c'est une **Free ride**
 (sortie libre) : le home trainer tient une puissance que tu règles (60 % de ta FTP au départ),
 modifiable pendant la sortie avec les boutons **Target** ou ↑ / ↓ ; elle s'arrête quand tu
-cliques sur Stop.
+cliques sur Stop. **Ride again** liste tes dernières sorties sur séance ou parcours : **Start** en
+relance une telle quelle (même sens, même vent, même air), depuis le début du parcours.
 
 ## Rouler sur un parcours (GPX)
 

@@ -84,6 +84,10 @@ class Storage:
             # the ride session a row comes from: a checkpoint of a ride already saved (crash
             # between the save and the checkpoint removal) is then not saved twice
             self._db.execute("ALTER TABLE rides ADD COLUMN session_id TEXT")
+        if "start" not in cols:
+            # how the ride was started (JSON, the start request's fields), to ride it again;
+            # rides saved before 2026-12-06 have none
+            self._db.execute("ALTER TABLE rides ADD COLUMN start TEXT")
 
     def _relocate_fit_files(self) -> None:
         """Rides store the absolute path of their FIT file: after the data directory was moved
@@ -195,10 +199,11 @@ class Storage:
         summary: dict,
         fit_path: str,
         session_id: str | None = None,
+        start: dict | None = None,
     ) -> int:
         rid = self._exec(
             "INSERT INTO rides(started_at, mode, name, duration_s, distance_m, avg_power_w, "
-            "fit_path, summary, session_id) VALUES(?,?,?,?,?,?,?,?,?)",
+            "fit_path, summary, session_id, start) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (
                 started_at,
                 mode,
@@ -209,9 +214,46 @@ class Storage:
                 fit_path,
                 json.dumps(summary),
                 session_id,
+                None if start is None else json.dumps(start),
             ),
         )
         return int(rid or 0)
+
+    def ride_again(self, limit: int = 5) -> list[dict]:
+        """The last distinct workout / route rides (same workout, route and direction = same
+        ride), newest first, whose workout and route are still in the library: each with its
+        ``start`` request, the current names and the date and duration of its last ride.
+        Free rides are left out (the Ride tab starts them anyway)."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT started_at, duration_s, start FROM rides "
+                "WHERE start IS NOT NULL ORDER BY id DESC"
+            ).fetchall()
+            workouts = dict(self._db.execute("SELECT id, name FROM workouts").fetchall())
+            routes = dict(self._db.execute("SELECT id, name FROM routes").fetchall())
+        out: list[dict] = []
+        seen: set[tuple] = set()
+        for r in rows:
+            start = json.loads(r["start"])
+            wid, rid = start.get("workout_id"), start.get("route_id")
+            key = (wid, rid, bool(start.get("reverse")))
+            if key in seen or (wid is None and rid is None):
+                continue
+            seen.add(key)
+            if (wid is not None and wid not in workouts) or (rid is not None and rid not in routes):
+                continue  # deleted since
+            out.append(
+                {
+                    "start": start,
+                    "route_name": routes.get(rid),
+                    "workout_name": workouts.get(wid),
+                    "last_started_at": r["started_at"],
+                    "last_duration_s": r["duration_s"],
+                }
+            )
+            if len(out) >= limit:
+                break
+        return out
 
     def ride_for_session(self, session_id: str) -> dict | None:
         r = self._query_one("SELECT * FROM rides WHERE session_id=?", (session_id,))

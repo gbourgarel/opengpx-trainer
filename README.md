@@ -36,7 +36,8 @@ and heart-rate sensors on either protocol.
 * **Start a ride** on the Ride tab: a workout and / or a route from the libraries in one click
   (a route from its start, with the wind and air last used), or a **free ride**: ERG at a power
   set by hand (60 % FTP to begin with, ± and ↑ / ↓ during the ride), virtual speed on the flat,
-  until Stop.
+  until Stop. **Ride again** lists the last distinct workout / route rides (the start request is
+  stored with each ride): one click rides one again in the same direction and conditions.
 * **Workout on a route**: a GPX ride can follow a workout. The workout sets the target, the route
   gives speed and position, and the route loops while the workout lasts; its free-ride steps
   are in Slope ERG. The ride controls name what sets the target (*Workout* or *Slope ERG*, or

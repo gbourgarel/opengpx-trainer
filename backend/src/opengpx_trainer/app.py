@@ -257,7 +257,7 @@ class AppState:
                 return None
             started = s.started_at or dt.datetime.now(dt.UTC)
             wname = s.workout.name if s.workout is not None else None
-            s.saved = self._store_ride(rec, started, s.mode, s.name, s.id, wname)
+            s.saved = self._store_ride(rec, started, s.mode, s.name, s.id, wname, s.start_request)
             if s.checkpoint is not None:
                 s.checkpoint.discard()
             return s.saved
@@ -270,6 +270,7 @@ class AppState:
         name: str,
         ride_key: str,
         workout_name: str | None = None,
+        start: dict | None = None,
     ) -> dict:
         fname = f"{started:%Y%m%d-%H%M%S}-{mode}-{ride_key[:6]}.fit"
         p = self.profile
@@ -282,7 +283,7 @@ class AppState:
         path = rec.write_fit(self.storage.rides_dir / fname, athlete, workout_name or name)
         summary = rec.summary()
         rid = self.storage.add_ride(
-            started.isoformat(timespec="seconds"), mode, name, summary, str(path), ride_key
+            started.isoformat(timespec="seconds"), mode, name, summary, str(path), ride_key, start
         )
         self.last_ride_id = rid
         return {"ride_id": rid, **summary}
@@ -309,6 +310,7 @@ class AppState:
                         header.get("mode", "ride"),
                         f"{header.get('name', 'Ride')} (recovered)",
                         header.get("session_id") or path.stem,
+                        start=header.get("start"),
                     )
                     log.info("Recovered unfinished ride %s as #%s", path.name, saved["ride_id"])
                     out.append(saved)
@@ -961,6 +963,12 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     @app.get("/api/rides")
     def rides():
         return st.storage.list_rides()
+
+    @app.get("/api/rides/again")
+    def rides_again(limit: int = 5):
+        """The last distinct workout / route rides, each with the start request that rides it
+        again (``POST /api/session/start``): "Ride again" on the Ride tab."""
+        return st.storage.ride_again(max(1, min(limit, 20)))
 
     @app.get("/api/rides/{ride_id}/fit")
     def ride_fit(ride_id: int):

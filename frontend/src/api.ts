@@ -133,6 +133,30 @@ export interface PlannedWorkout {
   description: string
 }
 
+export interface StartRequest {
+  mode: 'erg' | 'gpx'
+  workout_id?: number | null
+  route_id?: number | null
+  reverse?: boolean
+  wind_kmh?: number
+  wind_from_deg?: number
+  temperature_c?: number | null
+  relative_humidity?: number | null
+  /** GPX: start this far along the route (m) */
+  start_m?: number
+  /** ERG without workout: a free ride at this power (W) */
+  free_ride_w?: number
+}
+
+/** A ride to start again: how it was started, the current names, its last ride. */
+export interface RideAgain {
+  start: StartRequest
+  route_name: string | null
+  workout_name: string | null
+  last_started_at: string
+  last_duration_s: number | null
+}
+
 export interface Ride {
   id: number
   started_at: string
@@ -375,21 +399,9 @@ export const api = {
   importRoute: (f: File) => upload<RouteSummary>('/api/routes/import', f),
   deleteRoute: (id: number) => req('DELETE', `/api/routes/${id}`),
 
-  start: (body: {
-    mode: 'erg' | 'gpx'
-    workout_id?: number
-    route_id?: number
-    reverse?: boolean
-    wind_kmh?: number
-    wind_from_deg?: number
-    temperature_c?: number
-    relative_humidity?: number
-    /** GPX: start this far along the route (m) */
-    start_m?: number
-    /** ERG without workout: a free ride at this power (W) */
-    free_ride_w?: number
-  }) =>
-    req<{ ok: boolean; name: string; session_id: string }>('POST', '/api/session/start', body),
+  start: (body: StartRequest) => req<{ ok: boolean; name: string; session_id: string }>('POST', '/api/session/start', body),
+  /** the last distinct workout / route rides, to start again ("Ride again") */
+  rideAgain: () => req<RideAgain[]>('GET', '/api/rides/again'),
   workout: (id: number) => req<Workout>('GET', `/api/workouts/${id}`),
   pause: () => req('POST', '/api/session/pause'),
   resume: () => req('POST', '/api/session/resume'),

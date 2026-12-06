@@ -281,6 +281,22 @@ class RideSession:
         self.relative_humidity = (
             STANDARD_HUMIDITY if relative_humidity is None else relative_humidity
         )
+        # how to start this ride again ("Ride again"): from the route's start, same conditions
+        self.start_request: dict = {
+            "mode": mode,
+            "workout_id": workout_id if workout is not None else None,
+            "route_id": route_id if route is not None else None,
+            "reverse": bool(route_reversed and route is not None),
+        }
+        if route is not None:
+            self.start_request.update(
+                wind_kmh=self.wind_kmh,
+                wind_from_deg=self.wind_from_deg,
+                temperature_c=self.temperature_c,
+                relative_humidity=self.relative_humidity,
+            )
+        if self.free_ride:
+            self.start_request["free_ride_w"] = self.manual_target_w
         params = profile.model_params(self.temperature_c, self.relative_humidity)
         self.bike = VirtualBike(params, grade_fn, wind_fn)
         self._lap = 0  # completed laps of the route
@@ -433,6 +449,7 @@ class RideSession:
             "mode": self.mode,
             "name": self.name,
             "started_at": self.started_at.isoformat(),
+            "start": self.start_request,
         }
         self.checkpoint.update(header, self.recorder.samples, now, final, self.recorder.sensors)
 

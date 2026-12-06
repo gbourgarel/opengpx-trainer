@@ -1398,3 +1398,25 @@ button.big {
   font-size: 16px;
   padding: 10px 22px;
 }
+.ride-again {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--grid);
+  padding-top: 12px;
+}
+.ride-again h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+.again-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+}
+.again-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

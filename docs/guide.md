@@ -63,7 +63,8 @@ When no ride is running, the **Ride** tab has **Start a ride**: pick a **Workout
 beginning, with the wind and air you used last time; the Routes tab has the other options.
 With neither, it is a **Free ride**: the trainer holds a power you set (60 % of your FTP to
 begin with), changed with the **Target** buttons or ↑ / ↓ during the ride; it ends when you
-click Stop.
+click Stop. **Ride again** lists your last workout and route rides: **Start** rides one again as
+it was (same direction, wind and air), from the start of the route.
 
 ## Riding a route (GPX)
 

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapTilesContext } from './mapTilesContext'
 import { setFallbackImagery } from './scenery/tiles'
-import { api, type DeviceStatus, type Profile, type RideAir, type RouteDetail, type Workout } from './api'
+import { api, type DeviceStatus, type Profile, type RideAir, type RouteDetail, type StartRequest, type Workout } from './api'
 import { HistoryPage, RoutesPage, WorkoutsPage } from './pages/LibraryPages'
 import { ProfilePage } from './pages/ProfilePage'
 import type { ProfileGuard } from './profileDiff'
@@ -252,6 +252,8 @@ export default function App() {
       .start({ mode: 'erg', free_ride_w: watts })
       .then((res) => setActive({ sessionId: res.session_id, mode: 'erg' }))
       .catch((e) => setError(e.message))
+  // "Ride again": the ride view is then rebuilt from the telemetry, as after a page reload
+  const startAgain = (body: StartRequest) => api.start(body).catch((e) => setError(e.message))
 
   return (
     <div className="app">
@@ -353,6 +355,7 @@ export default function App() {
                 onWorkout={startWorkout}
                 onRoute={startRouteById}
                 onFree={startFree}
+                onAgain={startAgain}
                 onMoreOptions={() => setTab('routes')}
               />
             }
