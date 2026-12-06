@@ -5,7 +5,7 @@
 // extrapolated between samples so the camera moves smoothly at the display frame rate.
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RouteDetail, Telemetry } from '../api'
 import { autoCamera, newCameraState, type Frame } from '../scenery/camera'
 import { followPosition, pointAt, routeGeo, toLngLat } from '../scenery/route3d'
@@ -21,6 +21,8 @@ let protocolAdded = false
 export default function Scenery3D({ route, tel }: { route: RouteDetail; tel: Telemetry }) {
   const box = useRef<HTMLDivElement>(null)
   const live = useRef({ s: 0, v: 0, at: 0, known: false })
+  // the browser refused WebGL (disabled, blocklisted GPU) or lost the context mid-ride
+  const [failure, setFailure] = useState<string | null>(null)
 
   // latest telemetry for the animation loop (no re-render of the map)
   const s = tel.route_position_m
@@ -50,7 +52,7 @@ export default function Scenery3D({ route, tel }: { route: RouteDetail; tel: Tel
     const imageryMaxZoom = debug && params.get('imgz') ? Number(params.get('imgz')) : IMAGERY_MAX_ZOOM
     const stats = { frames: 0, riderOut: 0, riderNearEdge: 0, riderMinMarginPx: Infinity, worst: null as null | { s: number; x: number; y: number }, rider: { x: 0, y: 0 } }
     if (debug) Object.assign(window, { __tileStats: tileStats, __scenery: stats })
-    const map = new maplibregl.Map({
+    const options: maplibregl.MapOptions = {
       container: box.current,
       interactive: false,
       maxPitch: 85,
@@ -87,7 +89,20 @@ export default function Scenery3D({ route, tel }: { route: RouteDetail; tel: Tel
         terrain: { source: 'dem', exaggeration: 1 },
         sky: { 'sky-color': '#7fb4e6', 'horizon-color': '#dce9f5', 'fog-color': '#dce9f5', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.85 },
       },
-    })
+    }
+    let map: maplibregl.Map
+    try {
+      map = new maplibregl.Map(options)
+    } catch (e) {
+      // thrown from an effect, the error would unmount the whole app (black screen)
+      console.error('3D view: cannot create the map', e)
+      // the failure is only known by trying (an external system): reported once, no cascade
+      // oxlint-disable-next-line react/set-state-in-effect
+      setFailure(webglMessage(e))
+      return
+    }
+    // the GPU driver can drop the context during the ride: say so instead of a frozen view
+    map.getCanvas().addEventListener('webglcontextlost', () => setFailure('The browser lost the 3D (WebGL) context.'))
     let raf = 0
     let last: number | null = null
     let shown: number | null = null
@@ -163,5 +178,27 @@ export default function Scenery3D({ route, tel }: { route: RouteDetail; tel: Tel
     }
   }, [route])
 
-  return <div ref={box} className="scenery3d" />
+  return (
+    <>
+      <div ref={box} className="scenery3d" />
+      {failure && (
+        <div className="im-loading im-unavailable">
+          <div>
+            <strong>3D view unavailable</strong>
+            <p>{failure}</p>
+            <p>The ride goes on: press V or Esc for the normal view.</p>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** What to tell the rider when MapLibre cannot get a WebGL context. */
+function webglMessage(e: unknown): string {
+  const text = e instanceof Error ? e.message : typeof e === 'string' ? e : JSON.stringify(e)
+  if (/webgl/i.test(text ?? '')) {
+    return 'The browser refused WebGL, which the 3D view needs. Check that hardware acceleration is on (Firefox: about:support, "WebGL"; Chrome: chrome://gpu), then reload the page.'
+  }
+  return `The 3D view could not start: ${text}`
 }

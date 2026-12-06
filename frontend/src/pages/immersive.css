@@ -23,6 +23,14 @@
   place-items: center;
   color: var(--muted);
 }
+.im-unavailable {
+  color: var(--text, #fff);
+  text-align: center;
+  padding: 0 24px;
+}
+.im-unavailable > div {
+  max-width: 520px;
+}
 .im-glass {
   background: var(--im-glass);
   border: 1px solid var(--im-border);
