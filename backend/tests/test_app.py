@@ -600,7 +600,6 @@ def test_cross_site_requests_are_refused(client):
 def test_simulator_offered_only_when_asked(tmp_path, monkeypatch, value, offered):
     """The Simulator button is for development and demos: hidden unless the app is started
     with --simulator (OPENGPX_TRAINER_SIMULATOR=1); the API stays usable for the tests."""
-    monkeypatch.delenv("HOMETRAINER_SIMULATOR", raising=False)
     if value is None:
         monkeypatch.delenv("OPENGPX_TRAINER_SIMULATOR", raising=False)
     else:

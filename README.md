@@ -2,7 +2,7 @@
 
 Free, open-source indoor-cycling app: ride **any GPX route** (or a structured workout, or both)
 on a smart trainer driven over ANT+ (FE-C, USB stick) or Bluetooth LE (FTMS), with power meter
-and heart-rate sensors on either protocol. Formerly called *Home Trainer*.
+and heart-rate sensors on either protocol.
 
 * **ERG workouts**: planned workouts fetched from intervals.icu (or imported `.zwo` / `.erg` / `.mrc`,
   with the button or by dropping files onto the Workouts tab), with a live intensity % adjustment. The current step can be skipped or extended by 1 min, and
@@ -76,8 +76,7 @@ yet. Feedback welcome.
 2. Install the app from a [release](https://github.com/gbourgarel/opengpx-trainer/releases),
    e.g. 1.0.1:
    `uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.1/opengpx_trainer-1.0.1-py3-none-any.whl`.
-   An update is the same command with the newer wheel's link (from the Releases page). (Coming from the former `hometrainer`
-   wheel: `uv tool uninstall hometrainer` first; the data is moved over at the first start.)
+   An update is the same command with the newer wheel's link (from the Releases page).
 3. Run `opengpx-trainer`. The UI opens in the browser at http://127.0.0.1:8000 (`--no-browser`
    to skip, `--port` to use another port). Stop it with Ctrl+C.
 
@@ -159,12 +158,6 @@ in progress). Environment variables:
 | `OPENGPX_TRAINER_ANT_LOG`  | CSV file where every raw ANT+ page and every command sent is logged; also requests the trainer's command status (page 71) every 5 s (debugging) |
 | `OPENGPX_TRAINER_FRONTEND` | built UI to serve instead of the packaged one / `frontend/dist` |
 | `OPENGPX_TRAINER_SIMULATOR` | `1`: show the Simulator button (same as `--simulator`)   |
-
-From the former name (*Home Trainer*): at the first start, `~/.hometrainer` is moved to
-`~/.opengpx-trainer` (when the new one does not exist yet) and `hometrainer.db` renamed;
-the former `HOMETRAINER_*` variables are still read when the new ones are not set, and the
-settings remembered in the browser (sound, wind, air) are kept.
-
 ## Ride screen
 
 * Auto start when you pedal, auto pause after 3 s without power or cadence, auto resume. On

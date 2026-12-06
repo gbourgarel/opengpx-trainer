@@ -47,24 +47,14 @@ CREATE TABLE IF NOT EXISTS rides (
 
 DATA_DIR_NAME = ".opengpx-trainer"
 DB_NAME = "opengpx-trainer.db"
-# names used before the app was renamed from "Home Trainer" (2026-11)
-FORMER_DATA_DIR_NAME = ".hometrainer"
-FORMER_DB_NAME = "hometrainer.db"
 
 
 def default_data_dir(home: Path | None = None) -> Path:
-    """``OPENGPX_TRAINER_DATA`` (or the former ``HOMETRAINER_DATA``), else
-    ``~/.opengpx-trainer``. A ``~/.hometrainer`` left by the app's former name is moved there
-    the first time."""
+    """``OPENGPX_TRAINER_DATA``, else ``~/.opengpx-trainer``."""
     custom = env("DATA")
     if custom:
         return Path(custom)
-    home = home or Path.home()
-    data_dir, former = home / DATA_DIR_NAME, home / FORMER_DATA_DIR_NAME
-    if not data_dir.exists() and former.is_dir():
-        former.rename(data_dir)
-        log.info("Data moved from %s to %s (the app was renamed)", former, data_dir)
-    return data_dir
+    return (home or Path.home()) / DATA_DIR_NAME
 
 
 def _now() -> str:
@@ -79,11 +69,7 @@ class Storage:
         self.checkpoints_dir = self.data_dir / "checkpoints"  # rides in progress (crash-safe)
         self.checkpoints_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
-        db_path, former_db = self.data_dir / DB_NAME, self.data_dir / FORMER_DB_NAME
-        if not db_path.exists() and former_db.is_file():
-            former_db.rename(db_path)
-            log.info("Database renamed from %s to %s", former_db.name, db_path.name)
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = sqlite3.connect(self.data_dir / DB_NAME, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(SCHEMA)
         self._migrate()
@@ -101,7 +87,7 @@ class Storage:
 
     def _relocate_fit_files(self) -> None:
         """Rides store the absolute path of their FIT file: after the data directory was moved
-        (renamed app, or moved by hand), point the rows whose file is gone to the file of the
+        (moved by hand), point the rows whose file is gone to the file of the
         same name in ``rides/``, when there is one."""
         rows = self._db.execute("SELECT id, fit_path FROM rides WHERE fit_path IS NOT NULL")
         for r in rows.fetchall():
