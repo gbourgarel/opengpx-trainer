@@ -108,8 +108,10 @@ in System Settings → Privacy & Security → Bluetooth. Without it, scans never
 sensor also usually accepts a single connection, so disconnect it from other apps.
 
 Sensors are chosen in **Profile → Devices**. For each role (trainer, power meter, heart rate),
-pick ANT+ or Bluetooth and the device, from a **Scan** that lists both protocols. Then click
-**Connect sensors**.
+pick ANT+ or Bluetooth and the device, from a **Scan** that lists both protocols, or **None**
+for a power meter or heart-rate strap you do not have (the default of a new profile). Then
+click **Connect sensors**. Without an ANT+ stick, sensors left on ANT+ other than the trainer
+are skipped with a warning and the others connect.
 
 ```bash
 # one-off

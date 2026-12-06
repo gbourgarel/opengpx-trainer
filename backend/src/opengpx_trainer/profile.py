@@ -10,8 +10,9 @@ from .physics.model import ModelParams
 
 PowerSource = Literal["auto", "trainer", "power_meter"]
 POWER_SOURCES = ("auto", "trainer", "power_meter")
-Transport = Literal["ant", "ble"]
-TRANSPORTS = ("ant", "ble")
+# "none": the rider has no such sensor (power meter and heart rate only; a trainer is required)
+Transport = Literal["ant", "ble", "none"]
+TRANSPORTS = ("ant", "ble", "none")
 _ROLES = ("trainer", "power_meter", "heart_rate")
 _TRANSPORT_FIELDS = {f"{r}_transport" for r in _ROLES}
 _BLE_TEXT_FIELDS = {f"{r}_ble_id" for r in _ROLES} | {f"{r}_ble_name" for r in _ROLES}
@@ -122,8 +123,10 @@ def _validate_field(name: str, value):
             raise ValueError(f"must be between {lo} and {hi}")
         return int(round(v)) if name in _INTS else float(v)
     if name in _TRANSPORT_FIELDS:
+        if name == "trainer_transport" and value == "none":
+            raise ValueError("a trainer is required: must be 'ant' or 'ble'")
         if value not in TRANSPORTS:
-            raise ValueError("must be 'ant' or 'ble'")
+            raise ValueError("must be 'ant', 'ble' or 'none'")
         return value
     if name in _BLE_TEXT_FIELDS:
         if value in (None, ""):
@@ -207,10 +210,12 @@ class Profile:
     trainer_device_number: int | None = None
     power_meter_device_number: int | None = None
     heart_rate_device_number: int | None = None
-    # transport per role, and the chosen Bluetooth device (id = address, a UUID on macOS)
+    # transport per role, and the chosen Bluetooth device (id = address, a UUID on macOS).
+    # A new profile declares no power meter nor heart-rate strap: one left on ANT+ by default
+    # made the app require an ANT+ stick from riders with neither (stored profiles keep theirs)
     trainer_transport: Transport = "ant"
-    power_meter_transport: Transport = "ant"
-    heart_rate_transport: Transport = "ant"
+    power_meter_transport: Transport = "none"
+    heart_rate_transport: Transport = "none"
     trainer_ble_id: str | None = None
     power_meter_ble_id: str | None = None
     heart_rate_ble_id: str | None = None

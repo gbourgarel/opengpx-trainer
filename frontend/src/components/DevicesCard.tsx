@@ -34,8 +34,15 @@ function RoleRow({ role, label, p, set, live }: { role: DeviceRole; label: strin
         <button type="button" className={transport === 'ble' ? 'on' : ''} onClick={() => set(`${role}_transport`, 'ble')}>
           Bluetooth
         </button>
+        {role !== 'trainer' && (
+          <button type="button" className={transport === 'none' ? 'on' : ''} onClick={() => set(`${role}_transport`, 'none')} title="I have no such sensor">
+            None
+          </button>
+        )}
       </div>
-      {transport === 'ant' ? (
+      {transport === 'none' ? (
+        <div className="dev-field muted">not used</div>
+      ) : transport === 'ant' ? (
         <div className="dev-field">
           <input
             type="number"
@@ -78,7 +85,7 @@ function RoleRow({ role, label, p, set, live }: { role: DeviceRole; label: strin
           <>
             connected: <b className={mismatch ? 'warn' : ''}>{liveDesc}</b> ({live?.transport === 'ble' ? 'Bluetooth' : 'ANT+'})
           </>
-        ) : (
+        ) : transport === 'none' ? null : (
           'not connected'
         )}
       </small>
@@ -126,7 +133,7 @@ export function DevicesCard({ p, set, devices }: { p: Profile; set: Setter; devi
     <div className="card">
       <h3>Devices</h3>
       <p className="muted">
-        Pick the protocol and the device for each sensor. ANT+ with no number = first device found; Bluetooth needs a device chosen from a scan. The trainer's own
+        Pick the protocol and the device for each sensor, or None if you have no power meter or heart-rate strap. ANT+ with no number = first device found; Bluetooth needs a device chosen from a scan. The trainer's own
         power broadcast is never used as the power meter. Saving the profile reconnects the sensors when no ride is in progress.
       </p>
       {ROLES.map(([role, label]) => (

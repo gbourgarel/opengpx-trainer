@@ -30,6 +30,7 @@ It sets how fast the virtual bike goes for a given power. The line below shows a
 3. Click **Scan for devices** (about 6 s). The list shows ANT+ and Bluetooth sensors.
 4. Click **Use as trainer** next to your smart trainer, then **Use as power meter** and
    **Use as heart rate** if you have them. A trainer alone is enough: it measures the power.
+   Leave **None** for a sensor you do not have (it then needs no ANT+ stick).
 5. Click **Save profile**.
 6. Click **Connect sensors** at the top of the page. The dots next to *Trainer*, *Power* and
    *HR* turn green once each sensor is connected.

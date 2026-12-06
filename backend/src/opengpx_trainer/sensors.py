@@ -1,11 +1,15 @@
-"""Real sensors: each role (trainer, power meter, heart rate) on ANT+ or Bluetooth LE.
+"""Real sensors: each role (trainer, power meter, heart rate) on ANT+ or Bluetooth LE; the
+power meter and heart rate may be "none" (the rider has no such sensor).
 
 MultiHub owns the shared readings; an AntHub and/or a BleHub write into them, each for the
 roles configured on its transport. Trainer commands go to the transport that owns the trainer.
+A missing ANT+ stick only fails the connection when the trainer is on ANT+; otherwise the
+other sensors connect and the ANT+ ones are reported in ``warnings``.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 
 from .ant.calibration import CalibrationError, CalibrationStatus
@@ -58,7 +62,20 @@ class MultiHub(SensorHub):
 
     def start(self) -> None:
         if self.ant is not None:
-            self.ant.start()  # raises if the stick is missing: nothing else started yet
+            try:
+                self.ant.start()  # raises if the stick is missing: nothing else started yet
+            except Exception as e:
+                if self.transport["trainer"] == "ant":
+                    raise  # no ride without the trainer
+                # only optional sensors on ANT+: ride without them rather than not at all
+                with contextlib.suppress(Exception):
+                    self.ant.stop()
+                self.ant = None
+                names = " and ".join(
+                    r.replace("_", " ") for r in ROLES if self.transport[r] == "ant"
+                )
+                self.warnings.append(f"{names} not connected (ANT+): {e}")
+                log.warning("Sensors: %s", self.warnings[-1])
         if self.ble is not None:
             self.ble.start()  # connects in the background, never raises here
 

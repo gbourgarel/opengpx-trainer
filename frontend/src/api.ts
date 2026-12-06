@@ -25,8 +25,8 @@ export interface Profile {
   power_meter_device_number: number | null
   heart_rate_device_number: number | null
   trainer_transport: Transport
-  power_meter_transport: Transport
-  heart_rate_transport: Transport
+  power_meter_transport: RoleTransport
+  heart_rate_transport: RoleTransport
   trainer_ble_id: string | null
   power_meter_ble_id: string | null
   heart_rate_ble_id: string | null
@@ -146,6 +146,8 @@ export interface Ride {
 }
 
 export type Transport = 'ant' | 'ble'
+/** a sensor role in the profile: 'none' = the rider has no such sensor (not the trainer) */
+export type RoleTransport = Transport | 'none'
 
 export interface DeviceStatus {
   connected: boolean

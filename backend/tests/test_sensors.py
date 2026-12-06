@@ -274,3 +274,43 @@ def test_standalone_ant_scan_retries_after_missed_first_command(monkeypatch):
     monkeypatch.setattr(scan_mod.time, "sleep", lambda _s: None)
     assert scan_mod.scan_ant(1) == []
     assert len(attempts) == 2 and stopped == attempts  # retried, every node released
+
+
+def test_new_profile_declares_no_power_meter_nor_heart_rate():
+    p = Profile()
+    assert (p.trainer_transport, p.power_meter_transport, p.heart_rate_transport) == (
+        "ant",
+        "none",
+        "none",
+    )
+    m = MultiHub(mixed_profile(power_meter_transport="none", heart_rate_transport="none"))
+    assert (m.ant.use_trainer, m.ant.use_power_meter, m.ant.use_heart_rate) == (True, False, False)
+    assert m.ble is None and m.warnings == []
+    with pytest.raises(ProfileError):  # a trainer is required
+        Profile.from_dict({"trainer_transport": "none"})
+
+
+def _no_stick(self):
+    raise RuntimeError("No usable ANT+ USB stick")
+
+
+def test_missing_stick_with_only_optional_sensors_on_ant_is_a_warning(monkeypatch):
+    from opengpx_trainer.ant.ant_hub import AntHub
+
+    monkeypatch.setattr(AntHub, "start", _no_stick)
+    monkeypatch.setattr(BleHub, "start", lambda self: None)
+    m = MultiHub(
+        mixed_profile(trainer_transport="ble", trainer_ble_id="TR-UUID", heart_rate_transport="ant")
+    )
+    m.start()  # the Bluetooth trainer and power meter still connect
+    assert m.ant is None and m.ble is not None
+    assert m.warnings == ["heart rate not connected (ANT+): No usable ANT+ USB stick"]
+    assert m.status()["heart_rate"]["connected"] is False
+
+
+def test_missing_stick_with_the_trainer_on_ant_fails(monkeypatch):
+    from opengpx_trainer.ant.ant_hub import AntHub
+
+    monkeypatch.setattr(AntHub, "start", _no_stick)
+    with pytest.raises(RuntimeError):
+        MultiHub(mixed_profile()).start()

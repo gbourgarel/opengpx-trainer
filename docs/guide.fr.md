@@ -36,7 +36,8 @@ dessous donne des exemples (200 W sur le plat → … km/h).
    Bluetooth.
 4. Clique sur **Use as trainer** en face de ton home trainer, puis **Use as power meter**
    (capteur de puissance) et **Use as heart rate** (cardio) si tu en as. Le home trainer seul
-   suffit : il mesure la puissance.
+   suffit : il mesure la puissance. Laisse **None** pour un capteur que tu n'as pas (il ne
+   demande alors pas de clé ANT+).
 5. Clique sur **Save profile**.
 6. Clique sur **Connect sensors** en haut de la page. Les points à côté de *Trainer*, *Power*
    et *HR* passent au vert quand chaque capteur est connecté.

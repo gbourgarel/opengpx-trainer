@@ -252,8 +252,9 @@ export default function App() {
           {hub ? (
             <>
               <Dot status={dev?.trainer} label="Trainer" />
-              <Dot status={dev?.power_meter} label="Power" />
-              <Dot status={dev?.heart_rate} label="HR" />
+              {/* a sensor the rider does not have ("None" in Profile → Devices): no dot */}
+              {(hub !== 'devices' || profile?.power_meter_transport !== 'none') && <Dot status={dev?.power_meter} label="Power" />}
+              {(hub !== 'devices' || profile?.heart_rate_transport !== 'none') && <Dot status={dev?.heart_rate} label="HR" />}
               <span className="muted">{hub === 'simulator' ? 'simulator' : 'sensors'}</span>
               <button
                 className="ghost"
