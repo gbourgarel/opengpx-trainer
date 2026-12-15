@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { api } from '../api'
 
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select'
+const GARMIN_UPLOAD = 'https://connect.garmin.com/app/import-data'
 
-/** After a ride is saved: its FIT file to download (to upload by hand, e.g. to Strava) and,
+/** After a ride is saved: its FIT file to download (to upload by hand, e.g. to Strava or Garmin Connect) and,
  * with an intervals.icu key, the upload there, asked (never automatic). */
 export function UploadPrompt({ rideId, name, canUpload, onClose }: { rideId: number; name?: string; canUpload: boolean; onClose: () => void }) {
   const [status, setStatus] = useState<{ kind: 'ask' | 'sending' | 'error'; msg?: string } | { kind: 'done'; id: string; already: boolean }>({ kind: 'ask' })
@@ -46,6 +47,9 @@ export function UploadPrompt({ rideId, name, canUpload, onClose }: { rideId: num
         </a>
         <a className="button ghost" href={STRAVA_UPLOAD} target="_blank" rel="noreferrer" title="Strava's page to upload a file">
           Strava ↗
+        </a>
+        <a className="button ghost" href={GARMIN_UPLOAD} target="_blank" rel="noreferrer" title="Garmin Connect's page to import a file">
+          Garmin ↗
         </a>
         <button disabled={status.kind === 'sending'} onClick={onClose} title="The FIT file stays in History">
           {canUpload && status.kind !== 'done' ? 'Not now' : 'Close'}
