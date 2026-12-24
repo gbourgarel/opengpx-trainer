@@ -104,7 +104,20 @@ def main() -> None:
     commands.add_parser("users", help="list the accounts")
     delete = commands.add_parser("delete-user", help="delete an account and all its data")
     delete.add_argument("name")
+    save = commands.add_parser("backup", help="copy the data into a dated folder")
+    save.add_argument("destination")
     args = ap.parse_args()
+    if args.command == "backup":
+        from pathlib import Path
+
+        from .backup import backup
+        from .storage import default_data_dir
+
+        try:
+            print(backup(default_data_dir(), Path(args.destination).expanduser()))
+        except (OSError, ValueError) as e:
+            raise SystemExit(str(e)) from e
+        return
     if args.command:
         administer(args)
         return

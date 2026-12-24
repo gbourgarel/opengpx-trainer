@@ -216,6 +216,27 @@ as scrypt hashes, intervals.icu keys encrypted with `secret.key` (data directory
 With accounts, request sizes are limited (GPX files: 10 MB, workouts: 1 MB) and repeated
 failed sign-ins are refused for 15 minutes. A route longer than 3000 km is refused in any mode.
 
+#### Hosting it for friends (own computer + Tailscale Funnel)
+
+[Funnel](https://tailscale.com/kb/1223/funnel) publishes the app with HTTPS on a public
+`https://<machine>.<tailnet>.ts.net` address, without opening a port of the router. Only ever
+with `--accounts`.
+
+1. Build the UI (`cd frontend && npm install && npm run build`).
+2. Choose the data directory of the hosted app, and use the same one in every command below.
+3. Make your own (owner) account **before** publishing:
+   `OPENGPX_TRAINER_DATA=<dir> uv run opengpx-trainer invite --url https://<address>`
+4. Start the server, on localhost only:
+   `OPENGPX_TRAINER_DATA=<dir> uv run opengpx-trainer --accounts --no-browser --port 8001`
+5. `tailscale funnel --bg 8001` (stays on across reboots; `tailscale funnel reset` stops it).
+6. Open the invitation link, then invite the others the same way.
+
+The computer must stay awake (macOS: `caffeinate -s` while serving, on mains power) and the
+server does not restart by itself after a reboot. Back up regularly, to another disk:
+`OPENGPX_TRAINER_DATA=<dir> uv run opengpx-trainer backup <folder>`. A backup holds everyone's
+data and the key of their API keys: keep it private. To restore, use the backup folder as data
+directory.
+
 ## Ride screen
 
 * Auto start when you pedal, auto pause after 3 s without power or cadence, auto resume. On

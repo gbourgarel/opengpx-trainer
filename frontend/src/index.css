@@ -1440,6 +1440,9 @@ button.big {
   gap: 12px;
   text-align: left;
 }
+.login h1 {
+  margin-bottom: 16px;
+}
 .login h3 {
   margin: 0;
 }
