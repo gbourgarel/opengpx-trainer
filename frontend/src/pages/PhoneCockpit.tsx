@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react'
 import { fmtTime, wkg } from '../api'
 import { targetZone, type TargetZone } from '../targetZone'
+import { useSwipe } from '../useSwipe'
 import { powerZone } from '../zones'
 import { ZoneBar } from './Immersive'
 import { AheadCard, MapCard, RouteProgressCard, SessionCard, type RideCtx } from './RideCockpit'
@@ -40,7 +41,8 @@ function Power({ c }: { c: RideCtx }) {
   )
 }
 
-export function PhoneCockpit({ c, bar }: { c: RideCtx; bar: ReactNode }) {
+export function PhoneCockpit({ c, bar, onSwipeToView }: { c: RideCtx; bar: ReactNode; onSwipeToView?: () => void }) {
+  const swipe = useSwipe({ left: onSwipeToView })
   const t = c.tel
   const inWorkout = !!c.workout && !(t.workout_duration_s != null && (t.elapsed_s ?? 0) >= t.workout_duration_s)
   const all = stats(c)
@@ -57,7 +59,7 @@ export function PhoneCockpit({ c, bar }: { c: RideCtx; bar: ReactNode }) {
   const pane = panes.find(([name]) => name === chosen) ?? panes[0]
 
   return (
-    <div className="ph-ride">
+    <div className="ph-ride" {...swipe}>
       <div className="ph-scroll">
         {c.head}
         <div className="ph-body">

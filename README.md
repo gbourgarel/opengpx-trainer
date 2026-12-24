@@ -101,7 +101,9 @@ private network only. Requests sent by other web sites open in the browser are r
 
 On a narrow screen the app has its own layout: tabs at the bottom, sensors in a panel opened from
 the status line, a ride screen with pause / stop at the bottom (portrait or landscape), and the
-3D view. Two ways to use it:
+3D view. During a ride on a route, turning the phone sideways opens the 3D view and upright
+brings the dashboard back; a swipe (left to the view, right back) or the buttons do the same in
+either orientation. Two ways to use it:
 
 * **Companion screen**: the sensors stay connected to the computer, the phone shows and controls
   the ride (LAN set-up above). Any phone browser works, Safari included. Over plain `http://` the

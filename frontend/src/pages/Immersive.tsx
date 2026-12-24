@@ -72,11 +72,8 @@ export function Immersive(p: ImmersiveProps) {
             {fullscreen.on ? 'Exit full screen' : '⛶ Full screen'} <kbd>F</kbd>
           </button>
         )}
-        <button onClick={onExit} title="Back to the normal ride screen (V or Esc)" aria-label="Normal view">
-          <span className="im-exit-long">
-            ⤢ Normal view <kbd>V</kbd>
-          </span>
-          <span className="im-exit-short">✕</span>
+        <button onClick={onExit} title="Back to the normal ride screen (V or Esc)">
+          ⤢ Normal view <kbd>V</kbd>
         </button>
       </div>
 

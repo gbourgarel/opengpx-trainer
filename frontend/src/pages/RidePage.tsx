@@ -10,10 +10,11 @@ import { shortcutsHelp, SOURCE_LABEL, targetSource } from '../targetSource'
 import { useStepCues } from '../stepCues'
 import type { WakeLockStatus } from '../wakeLock'
 import { Immersive } from './Immersive'
+import { PhoneImmersive } from './PhoneImmersive'
 import { RideCockpit, type RideCtx } from './RideCockpit'
 import { PhoneCockpit } from './PhoneCockpit'
 import { Sheet } from '../components/Sheet'
-import { usePhone } from '../usePhone'
+import { useLandscape, usePhone } from '../usePhone'
 
 export interface ActiveRide {
   sessionId: string
@@ -96,7 +97,6 @@ export function RidePage({
   const [error, setError] = useState<string | null>(null)
   const [stopAsk, setStopAsk] = useState(false)
   const [follow, setFollow] = useState(true)
-  const phone = usePhone()
   const [more, setMore] = useState(false) // phone: the sheet with all the controls
   const [sound, setSound] = useStepCues(tel) // 3-2-1 beeps before each workout step change
   const inSession = ['ready', 'running', 'paused', 'finished'].includes(tel.state)
@@ -108,6 +108,18 @@ export function RidePage({
   const canImmersive = ['ready', 'running', 'paused'].includes(tel.state) && !!route
   const immersive = canImmersive && immersiveRide === active?.sessionId
   const setImmersive = (on: boolean) => setImmersiveRide(on && active ? active.sessionId : null)
+  // phone: turning it sideways opens the 3D view, upright brings the dashboard back. Only on a
+  // change, so that the button and the swipe still choose in either orientation
+  const phone = usePhone()
+  const landscape = useLandscape()
+  const rideId = active?.sessionId
+  const turn = phone && canImmersive && rideId ? `${rideId} ${landscape}` : null
+  const [seenTurn, setSeenTurn] = useState<string | null>(null)
+  if (turn !== seenTurn) {
+    // adjusted while rendering (React's way to follow a changing value without an effect)
+    setSeenTurn(turn)
+    if (turn) setImmersiveRide(landscape ? rideId! : null)
+  }
   // the workout still sets the target; once it is over, a GPX + workout ride behaves like a
   // plain GPX ride (slope effort or manual target), so the workout intensity is not offered
   const workoutActive = !!workout && (tel.elapsed_s ?? 0) < (tel.workout_duration_s ?? 0)
@@ -406,14 +418,27 @@ export function RidePage({
   // Cockpit layout (RideCockpit): fits the window on desktop screens; the immersive view covers it
   return (
     <>
-      {phone ? <PhoneCockpit c={ctx} bar={phoneBar} /> : <RideCockpit c={ctx} />}
+      {phone ? <PhoneCockpit c={ctx} bar={phoneBar} onSwipeToView={canImmersive ? () => setImmersive(true) : undefined} /> : <RideCockpit c={ctx} />}
       {phone && more && (
         <Sheet title="Ride controls" onClose={() => setMore(false)}>
           {controls}
           {workout && <button onClick={() => setSound(!sound)}>{sound ? 'Sound on' : 'Sound off'}</button>}
         </Sheet>
       )}
-      {immersive && route && (
+      {immersive && route && phone && (
+        <PhoneImmersive
+          tel={tel}
+          route={route}
+          workout={workout}
+          lthr={lthr}
+          routePos={routePos}
+          remainingDist={remainingDist}
+          pauseButton={pauseButton}
+          error={error}
+          onExit={() => setImmersive(false)}
+        />
+      )}
+      {immersive && route && !phone && (
         <Immersive
           tel={tel}
           route={route}

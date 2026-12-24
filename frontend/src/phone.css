@@ -411,182 +411,189 @@
   }
 }
 
-/* immersive 3D view (Immersive.tsx). Portrait: the view in the middle, power at the top with
-   three figures under it, the road ahead and the controls at the bottom (always shown: there
-   is no mouse to bring them back). The mini map is left out. */
-.phone .immersive {
-  --im-top: calc(52px + env(safe-area-inset-top));
+/* 3D view (PhoneImmersive.tsx): text straight on the landscape, over a soft shade at the
+   bottom for contrast */
+.phone .pim {
+  color: #fff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.phone .im-top {
-  height: var(--im-top);
-  padding: env(safe-area-inset-top) 10px 0;
-  gap: 8px;
-}
-.phone .im-top .badge:not([class*='state-']) {
-  display: none;
-}
-.phone .im-exit-long {
-  display: none;
-}
-.phone .im-exit-short {
-  display: inline;
-  min-width: 18px;
-}
-.phone .im-power {
-  top: var(--im-top);
-  left: 8px;
-  right: 8px;
-  width: auto;
-  padding: 8px 12px;
-}
-.phone .im-power :is(.im-band, .im-foot, .im-source) {
-  display: none;
-}
-.phone .im-watts {
-  font-size: 56px;
-}
-.phone .im-zonebar {
-  margin-top: 8px;
-}
-.phone .im-zone,
-.phone .im-step {
-  margin-top: 6px;
-}
-.phone .im-step {
-  padding-top: 6px;
-}
-.phone .im-step b {
-  font-size: 22px;
-}
-.phone .im-tiles {
-  top: auto;
-  left: 8px;
-  right: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  /* above the road ahead, the route line and the controls */
-  bottom: calc(318px + env(safe-area-inset-bottom));
-}
-.phone .im-tile {
-  padding: 4px 8px;
-}
-.phone .im-tile:nth-child(2),
-.phone .im-tile:nth-child(5),
-.phone .im-tile small {
-  display: none;
-}
-.phone .im-tile.big {
-  grid-column: auto;
-}
-.phone .im-tile b,
-.phone .im-tile.big b {
-  font-size: 26px;
-}
-.phone .im-ahead {
-  left: 8px;
-  right: 8px;
-  width: auto;
-  bottom: calc(204px + env(safe-area-inset-bottom));
-  padding: 6px 10px 4px;
-}
-.phone .im-route {
-  left: 8px;
-  right: 8px;
-  width: auto;
-  bottom: calc(160px + env(safe-area-inset-bottom));
-}
-.phone .im-route-svg,
-.phone .im-mini {
-  display: none;
-}
-.phone .im-controls {
-  left: 8px;
-  right: 8px;
-  top: auto;
-  bottom: calc(46px + env(safe-area-inset-bottom));
-  transform: none;
-  flex-wrap: wrap;
-  justify-content: center;
-  white-space: normal;
-}
-.phone .im-controls.hidden {
-  opacity: 1;
-  pointer-events: auto;
-}
-.phone .im-controls button {
-  font-size: 15px;
-  padding: 4px 12px;
-}
-.phone .im-controls .stepper button {
+.phone .pim-exit {
+  position: absolute;
+  z-index: 3;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
   width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(10, 12, 18, 0.45);
+  color: #fff;
+}
+.phone .pim-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'power left' 'road road';
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px 16px;
+  padding: 90px calc(20px + env(safe-area-inset-right)) calc(38px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
+}
+.phone .pim-bottom.behind {
+  opacity: 0;
+}
+.pim-bottom span {
+  display: block;
+  font-size: 15px;
+}
+.pim-power {
+  grid-area: power;
+}
+.pim-power b {
+  display: block;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.pim-power b small {
+  font-size: 24px;
+  color: #fff;
+  margin-left: 6px;
+}
+.pim-bottom .pim-hr {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.pim-left {
+  grid-area: left;
+  text-align: right;
+}
+.pim-left b {
+  display: block;
+  font-size: 40px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.pim-bottom .pim-next {
   font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 6px;
 }
-.phone .im-controls .stepper .val {
-  font-size: 17px;
+.pim-road {
+  grid-area: road;
+  font-size: 18px;
+  font-weight: 600;
 }
-.phone .im-attrib {
-  font-size: 9px;
+.phone .pim-progress {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.pim-progress div {
+  height: 100%;
+  border-radius: 2px;
+  background: #ff7a1a;
+}
+.pim-attrib {
+  position: absolute;
   left: 8px;
   right: 8px;
   bottom: env(safe-area-inset-bottom);
+  text-align: center;
+  font-size: 8px;
+  line-height: 1.2;
+  opacity: 0.75;
 }
-.phone .im-error,
-.phone .im-hint {
-  top: 45%;
-  width: max-content;
-  max-width: calc(100% - 24px);
+.pim-attrib a {
+  color: inherit;
 }
-
-/* no room for a readable name beside the buttons */
-@media (orientation: portrait) {
-  .phone .im-top h2 {
-    visibility: hidden;
-    flex: 1;
-    width: 0;
-  }
-  .phone .im-top .im-sp {
-    display: none;
-  }
+.pim-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(20px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(52px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.35);
 }
-
+.pim-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 56px;
+  font-size: 15px;
+}
+.phone .pim-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.phone .pim-actions button {
+  min-height: 60px;
+  border: 0;
+  border-radius: 30px;
+  font-size: 19px;
+  font-weight: 700;
+  background: rgba(20, 24, 34, 0.85);
+  color: #fff;
+}
+.phone .pim-actions button:first-child:not(:only-child) {
+  background: var(--accent);
+}
+.pim-error {
+  position: absolute;
+  z-index: 4;
+  top: 40%;
+  left: 24px;
+  right: 24px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(229, 72, 77, 0.9);
+  text-align: center;
+}
 @media (orientation: landscape) {
-  .phone .immersive {
-    --im-top: 46px;
+  .phone .pim-bottom {
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: 'power road left';
+    padding-top: 60px;
   }
-  .phone .im-power {
-    left: max(8px, env(safe-area-inset-left));
-    right: auto;
-    width: 230px;
+  .pim-left {
+    grid-column: 3;
   }
-  .phone .im-power .im-step {
-    display: none;
+  .pim-power b {
+    font-size: 72px;
   }
-  .phone .im-tiles {
-    left: auto;
-    right: max(8px, env(safe-area-inset-right));
-    top: var(--im-top);
-    bottom: auto;
-    width: 140px;
-    grid-template-columns: minmax(0, 1fr);
+  .phone .pim-actions {
+    flex-direction: row;
   }
-  .phone .im-ahead {
-    left: max(8px, env(safe-area-inset-left));
-    right: auto;
-    width: 230px;
-    bottom: 8px;
+  .phone .pim-actions button {
+    flex: 1;
   }
-  .phone .im-route {
-    display: none;
-  }
-  .phone .im-controls {
-    left: calc(250px + env(safe-area-inset-left));
-    right: max(8px, env(safe-area-inset-right));
-    bottom: 34px; /* above the two lines of map credits */
-  }
-  .phone .im-attrib {
-    left: 250px;
-    bottom: 0;
-  }
+}
+
+/* the ride dashboard takes the sideways swipe to the 3D view, the page keeps scrolling */
+.phone .ph-ride {
+  touch-action: pan-y;
+}
+.phone .ph-ride .leaflet-container {
+  touch-action: none;
 }
 
 /* library, history, profile */

@@ -103,9 +103,6 @@
 .im-sp {
   flex: 1;
 }
-.im-exit-short {
-  display: none;
-}
 
 /* controls: top centre, over the sky, hidden when the mouse is idle */
 .im-controls {
