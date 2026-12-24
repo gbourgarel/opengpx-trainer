@@ -9,6 +9,20 @@ const ROLES: [Role, string, string][] = [
   ['heart_rate', 'Heart rate', 'optional'],
 ]
 
+/** What a rejection holds, whatever it is (Error, string, plain object, nothing). */
+function describeError(e: unknown): string {
+  if (e instanceof Error || (typeof e === 'object' && e !== null && 'message' in e)) {
+    const { name, message } = e as { name?: string; message?: string }
+    return [name, message].filter(Boolean).join(': ') || String(e)
+  }
+  if (typeof e === 'string') return e
+  try {
+    return `${typeof e}: ${JSON.stringify(e) ?? String(e)}`
+  } catch {
+    return `${typeof e}: ${String(e)}`
+  }
+}
+
 /** Browser engine: each Bluetooth sensor is chosen in the browser's own dialog. */
 export function PairSensors({ devices }: { devices?: Partial<Record<Role, DeviceStatus>> }) {
   const [error, setError] = useState<string | null>(null)
@@ -20,11 +34,15 @@ export function PairSensors({ devices }: { devices?: Partial<Record<Role, Device
     setRetry(null)
     setBusy(true)
     action
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
+        const err = e as { name?: string; message?: string } | null
+        const name = err?.name
+        const message = err?.message ?? ''
         // NotFoundError is also what closing the dialog gives ("User cancelled…"): stay quiet then
-        if (e.name === 'NotFoundError' && /cancel/i.test(e.message)) return
-        setError(`${e.name}: ${e.message}`)
-        if (e.name === 'NotFoundError' && role) setRetry(role)
+        if (name === 'NotFoundError' && /cancel/i.test(message)) return
+        setError(describeError(e))
+        // Some browsers (Bluefy) reject with something that is not an Error: offer it there too
+        if (role && (name === 'NotFoundError' || !name)) setRetry(role)
       })
       .finally(() => setBusy(false))
   }
