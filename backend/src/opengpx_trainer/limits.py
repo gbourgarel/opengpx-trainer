@@ -51,16 +51,24 @@ class FailedLogins:
             del self._failures[key]
         return times
 
-    def allowed(self, name: str, address: str, now: float | None = None) -> bool:
+    def attempt(self, name: str, address: str, now: float | None = None) -> bool:
+        """Whether a password may be tried, counting it as failed until ``succeeded``:
+        counted before the (slow) check, so that a burst cannot get past the limit."""
         now = time.monotonic() if now is None else now
         with self._lock:
-            return all(len(self._recent(k, now)) < most for k, most in self._keys(name, address))
-
-    def failed(self, name: str, address: str, now: float | None = None) -> None:
-        now = time.monotonic() if now is None else now
-        with self._lock:
+            keys = self._keys(name, address)
+            if any(len(self._recent(k, now)) >= most for k, most in keys):
+                return False
             if len(self._failures) > MAX_KEYS:  # made-up names: forget the oldest
                 for key in list(self._failures)[: MAX_KEYS // 2]:
                     del self._failures[key]
-            for key, _ in self._keys(name, address):
+            for key, _ in keys:
                 self._failures.setdefault(key, deque()).append(now)
+            return True
+
+    def succeeded(self, name: str, address: str) -> None:
+        """The last attempt was right: it does not count."""
+        with self._lock:
+            for key, _ in self._keys(name, address):
+                if times := self._failures.get(key):
+                    times.pop()

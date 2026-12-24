@@ -5,11 +5,29 @@ intervals.icu can export planned workouts in all three formats.
 
 from __future__ import annotations
 
+import math
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from .model import Step, Workout
+
+# a few bytes of a file ("Repeat") must not make millions of steps
+MAX_STEPS = 2000
+MAX_DURATION_S = 48 * 3600
+
+
+def _check_count(n: int) -> None:
+    if n > MAX_STEPS:
+        raise ValueError(f"Workout with more than {MAX_STEPS} steps")
+
+
+def _checked(w: Workout) -> Workout:
+    _check_count(len(w.steps))
+    values = [v for s in w.steps for v in (s.duration_s, s.start, s.end) if v is not None]
+    if not all(math.isfinite(v) for v in values) or w.duration_s > MAX_DURATION_S:
+        raise ValueError("Workout with invalid or unreasonably long values")
+    return w
 
 
 def _f(el: ET.Element, *names: str, default: float | None = None) -> float | None:
@@ -53,6 +71,7 @@ def parse_zwo(text: str) -> Workout:
             off_p = _f(el, "OffPower", "PowerLow")
             on_c = _f(el, "Cadence")
             off_c = _f(el, "CadenceResting")
+            _check_count(len(steps) + 2 * reps)  # before building them
             for r in range(reps):
                 steps.append(
                     Step(
@@ -75,9 +94,8 @@ def parse_zwo(text: str) -> Workout:
         elif tag in ("freeride", "maxeffort"):
             steps.append(Step(dur, None, None, cadence_rpm=cad, label=el.tag))
         # textevent and other elements are ignored
-    return Workout(
-        name=name, steps=[s for s in steps if s.duration_s > 0], description=desc, source="zwo"
-    )
+    steps = [s for s in steps if s.duration_s != 0 and not s.duration_s < 0]
+    return _checked(Workout(name=name, steps=steps, description=desc, source="zwo"))
 
 
 _SECTION = re.compile(r"^\s*\[(.+?)\]\s*$")
@@ -128,7 +146,7 @@ def parse_erg_mrc(text: str) -> Workout:
             v0, v1 = v0 / 100.0, v1 / 100.0
         steps.append(Step(t1 - t0, v0, v1, unit=unit))  # type: ignore[arg-type]
     source = "erg" if unit == "watts" else "mrc"
-    return Workout(name=name, steps=steps, description=desc, source=source)
+    return _checked(Workout(name=name, steps=steps, description=desc, source=source))
 
 
 def parse_workout(text: str, filename: str) -> Workout:

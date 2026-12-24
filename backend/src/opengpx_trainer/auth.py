@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import os
 import re
 import secrets
 import threading
@@ -35,6 +36,15 @@ _hashing = threading.BoundedSemaphore(4)  # bounds the memory a burst of logins 
 
 class AuthError(ValueError):
     pass
+
+
+class TooManyAttempts(AuthError):
+    pass
+
+
+def client_address(request: Request) -> str:
+    # behind a local proxy (Tailscale), uvicorn gives the address it forwards
+    return request.client.host if request.client else ""
 
 
 def _scrypt(password: str, salt: bytes) -> bytes:
@@ -71,7 +81,9 @@ class User:
 class Accounts:
     def __init__(self, storage: Storage):
         self.storage = storage
+        os.chmod(storage.data_dir, 0o700)  # health data: not for the machine's other users
         storage.secrets.create()
+        self.failures = FailedLogins()
         # compared against for an unknown name: the answer takes as long
         self._nobody = hash_password(secrets.token_urlsafe())
 
@@ -140,6 +152,7 @@ class Accounts:
             else:
                 db.execute("UPDATE users SET password=? WHERE id=?", (hashed, uid))
                 db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+                db.execute("DELETE FROM invites WHERE user_id=?", (uid,))  # other reset links
             db.execute("DELETE FROM invites WHERE token_hash=?", (_digest(token),))
             row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
             db.commit()
@@ -154,6 +167,14 @@ class Accounts:
         if not (ok and r):
             raise AuthError("Wrong user name or password")
         return self._user(r)
+
+    def limited_login(self, name: str, password: str, address: str) -> User:
+        """``login``, refused (``TooManyAttempts``) after too many failures."""
+        if not self.failures.attempt(name, address):
+            raise TooManyAttempts("Too many failed attempts: try again in 15 minutes")
+        user = self.login(name, password)
+        self.failures.succeeded(name, address)
+        return user
 
     def open_session(self, user: User) -> str:
         token = secrets.token_urlsafe(32)
@@ -208,7 +229,6 @@ def user_info(user: User | None) -> dict | None:
 def router(accounts: Accounts) -> APIRouter:
     # sync endpoints: the password hashing runs in the threadpool
     r = APIRouter(prefix="/api/auth")
-    failures = FailedLogins()
 
     def sign_in(user: User, request: Request, response: Response) -> dict:
         response.set_cookie(
@@ -238,15 +258,11 @@ def router(accounts: Accounts) -> APIRouter:
 
     @r.post("/login")
     def login(body: LoginBody, request: Request, response: Response):
-        name = body.name.strip()
-        # behind a local proxy (Tailscale), uvicorn gives the address it forwards
-        address = request.client.host if request.client else ""
-        if not failures.allowed(name, address):
-            raise HTTPException(429, "Too many failed attempts: try again in 15 minutes")
         try:
-            user = accounts.login(name, body.password)
+            user = accounts.limited_login(body.name.strip(), body.password, client_address(request))
+        except TooManyAttempts as e:
+            raise HTTPException(429, str(e)) from e
         except AuthError as e:
-            failures.failed(name, address)
             raise HTTPException(401, str(e)) from e
         return sign_in(user, request, response)
 

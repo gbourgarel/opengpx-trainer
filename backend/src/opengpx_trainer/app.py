@@ -664,8 +664,11 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         def delete_account(body: DeleteAccountBody, request: Request, response: Response):
             user = request.state.user
             try:
-                accounts.login(user.name, body.password)  # a session left open is not enough
+                # a session left open is not enough
+                accounts.limited_login(user.name, body.password, auth.client_address(request))
                 account.delete_user(accounts, user)
+            except auth.TooManyAttempts as e:
+                raise HTTPException(429, str(e)) from e
             except auth.AuthError as e:
                 raise HTTPException(403, str(e)) from e
             except ValueError as e:
