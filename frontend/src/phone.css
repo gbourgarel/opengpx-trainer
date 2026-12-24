@@ -537,6 +537,18 @@
   max-width: calc(100% - 24px);
 }
 
+/* no room for a readable name beside the buttons */
+@media (orientation: portrait) {
+  .phone .im-top h2 {
+    visibility: hidden;
+    flex: 1;
+    width: 0;
+  }
+  .phone .im-top .im-sp {
+    display: none;
+  }
+}
+
 @media (orientation: landscape) {
   .phone .immersive {
     --im-top: 46px;
@@ -569,7 +581,7 @@
   .phone .im-controls {
     left: calc(250px + env(safe-area-inset-left));
     right: max(8px, env(safe-area-inset-right));
-    bottom: 14px;
+    bottom: 34px; /* above the two lines of map credits */
   }
   .phone .im-attrib {
     left: 250px;
