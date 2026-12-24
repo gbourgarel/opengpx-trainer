@@ -388,7 +388,7 @@ export async function initApi() {
   const c = await req<{ engine: 'server' | 'browser'; simulator_offered: boolean; accounts: boolean; user: User | null }>('GET', '/api/config')
   user = c.user
   if (c.accounts && !user) return false
-  if (c.engine === 'browser') engine = new (await import('./engine/local')).LocalEngine(req, c.simulator_offered)
+  if (c.engine === 'browser') engine = new (await import('./engine/local')).LocalEngine(req, c.simulator_offered, user)
   return true
 }
 

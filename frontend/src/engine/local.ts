@@ -1,11 +1,12 @@
 // The browser engine behind `api`: sensors, ride session and telemetry in this page, the server
 // only stores (library, profile, finished rides). Counterpart of `AppState` in backend/app.py.
-import type { Profile, RideAir, RouteDetail, RouteEstimate, SimSettings, StartRequest, Telemetry, Workout } from '../api'
+import type { User, Profile, RideAir, RouteDetail, RouteEstimate, SimSettings, StartRequest, Telemetry, Workout } from '../api'
 import { bluetoothAvailable, BleHub } from './bleHub'
 import { estimateRoute } from './estimate'
 import type { Role } from './hub'
 import { pyRound } from './num'
 import { STANDARD_HUMIDITY, STANDARD_TEMPERATURE_C } from './physics'
+import { maySend } from './rideOwner'
 import { type RideHeader, RideStore } from './rideStore'
 import { parseGpx, Route } from './route'
 import { choosePower, readingsTelemetry, RideSession } from './session'
@@ -20,6 +21,7 @@ type Saved = { ride_id: number }
 export class LocalEngine {
   private readonly request: Request
   private readonly simulatorOffered: boolean
+  private readonly user: User | null
   private readonly store = new RideStore()
   private readonly listeners = new Set<(t: Telemetry) => void>()
   private readonly routes = new Map<string, Promise<Route>>()
@@ -33,7 +35,8 @@ export class LocalEngine {
   /** rides of this tab, held so that another tab does not send them (see recover) */
   private locks = new Map<string, () => void>()
 
-  constructor(request: Request, simulatorOffered: boolean) {
+  constructor(request: Request, simulatorOffered: boolean, user: User | null) {
+    this.user = user
     this.request = request
     this.simulatorOffered = simulatorOffered
     const ticker = new Worker(new URL('./ticker.worker.ts', import.meta.url), { type: 'module' })
@@ -80,6 +83,7 @@ export class LocalEngine {
   private header(s: RideSession, finished: boolean): RideHeader {
     return {
       session_id: s.id,
+      user_id: this.user?.id ?? null,
       mode: s.mode,
       name: s.name,
       started_at: (s.startedAt ?? new Date()).toISOString(),
@@ -137,7 +141,7 @@ export class LocalEngine {
         // held by the tab riding it (this one included): not to be sent
         await navigator.locks.request(`ride:${id}`, { ifAvailable: true }, async (lock) => {
           const ride = lock && (await this.store.load(id))
-          if (!ride) return
+          if (!ride || !maySend(ride.header.user_id, this.user)) return
           const { header, samples } = ride
           if (samples.length) await this.upload(header.finished ? header : { ...header, name: `${header.name} (recovered)` }, samples)
           await this.store.remove(id)

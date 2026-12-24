@@ -101,3 +101,12 @@ def test_a_user_cannot_read_change_or_delete_anothers_data(app, tmp_path):  # no
 @pytest.mark.parametrize("path", ["/api/session/start", "/api/devices/connect", "/api/simulator"])
 def test_the_server_engine_is_closed_even_to_users(app, path):  # noqa: F811
     assert register(app, "alice").post(path, json={}).status_code == 404
+
+
+def test_a_ride_is_not_stored_under_another_account(app):  # noqa: F811
+    register(app, "alice")
+    bob = register(app, "bob")
+    alice_id = app.state.accounts.find("alice").id
+    r = bob.post("/api/rides", json=ride_body("b" * 32) | {"user_id": alice_id})
+    assert r.status_code == 409
+    assert bob.get("/api/rides").json() == []

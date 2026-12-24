@@ -403,6 +403,7 @@ class RideBody(BaseModel):
     """A ride recorded by the browser engine (frontend/src/engine), to store."""
 
     session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    user_id: int | None = None  # --accounts: who rode it
     mode: Literal["erg", "gpx"]
     name: str = Field(max_length=300)
     started_at: dt.datetime
@@ -1077,6 +1078,9 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     def add_ride(body: RideBody, request: Request):
         """Store a ride recorded by the browser engine: FIT file and history. Sent again (lost
         answer, recovery at the next start), it is not stored twice."""
+        # another account was signed in (another tab) during the ride: keep it in the browser
+        if accounts is not None and body.user_id not in (None, request.state.user.id):
+            raise HTTPException(409, "This ride was recorded by another account: sign in with it")
         with st._save_lock:
             db = library(request)
             done = db.ride_for_session(body.session_id)

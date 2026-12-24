@@ -6,6 +6,8 @@ import type { Sample, UsedSensor } from './recorder'
 
 export interface RideHeader {
   session_id: string
+  /** hosted version: the account that rode it (see rideOwner.ts) */
+  user_id?: number | null
   mode: 'erg' | 'gpx'
   name: string
   started_at: string
