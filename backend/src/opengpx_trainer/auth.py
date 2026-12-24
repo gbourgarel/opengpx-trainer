@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from .limits import FailedLogins
 from .storage import Storage, _now
 
 COOKIE = "session"
@@ -110,6 +111,7 @@ class Accounts:
     def accept_invite(self, token: str, name: str, password: str) -> User:
         if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
             raise AuthError(f"The password needs {PASSWORD_MIN} to {PASSWORD_MAX} characters")
+        self.invite(token)  # before hashing, which is costly: only for a valid link
         hashed = hash_password(password)  # outside the lock: slow
         with self.storage._lock:  # one use of a link, one owner
             db = self.storage._db
@@ -201,6 +203,7 @@ def user_info(user: User | None) -> dict | None:
 def router(accounts: Accounts) -> APIRouter:
     # sync endpoints: the password hashing runs in the threadpool
     r = APIRouter(prefix="/api/auth")
+    failures = FailedLogins()
 
     def sign_in(user: User, request: Request, response: Response) -> dict:
         response.set_cookie(
@@ -230,9 +233,15 @@ def router(accounts: Accounts) -> APIRouter:
 
     @r.post("/login")
     def login(body: LoginBody, request: Request, response: Response):
+        name = body.name.strip()
+        # behind a local proxy (Tailscale), uvicorn gives the address it forwards
+        address = request.client.host if request.client else ""
+        if not failures.allowed(name, address):
+            raise HTTPException(429, "Too many failed attempts: try again in 15 minutes")
         try:
-            user = accounts.login(body.name.strip(), body.password)
+            user = accounts.login(name, body.password)
         except AuthError as e:
+            failures.failed(name, address)
             raise HTTPException(401, str(e)) from e
         return sign_in(user, request, response)
 

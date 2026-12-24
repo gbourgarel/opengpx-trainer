@@ -15,6 +15,8 @@ import gpxpy
 import numpy as np
 
 EARTH_RADIUS_M = 6_371_008.8
+# longer is refused: the resampled grid would take an unreasonable amount of memory
+MAX_ROUTE_M = 3_000_000.0
 
 
 def haversine_m(lat1, lon1, lat2, lon2):
@@ -67,6 +69,8 @@ class Route:
         lat, lon, ele = lat[keep], lon[keep], ele[keep]
         cum = np.concatenate([[0.0], np.cumsum(haversine_m(lat[:-1], lon[:-1], lat[1:], lon[1:]))])
         self.total_distance_m = float(cum[-1])
+        if self.total_distance_m > MAX_ROUTE_M:
+            raise ValueError(f"Route longer than {MAX_ROUTE_M / 1000:.0f} km")
         # exactly uniform grid (step slightly adjusted) so smoothing & gradient are consistent
         n = max(2, int(math.ceil(self.total_distance_m / step_m)))
         self.d = np.linspace(0.0, self.total_distance_m, n + 1)

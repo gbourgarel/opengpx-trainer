@@ -209,6 +209,9 @@ The **first account is the owner's**: it has the library, history and profile al
 data directory, which are also what the app shows without `--accounts`. Passwords are stored
 as scrypt hashes, intervals.icu keys encrypted with `secret.key` (data directory).
 
+With accounts, request sizes are limited (GPX files: 10 MB, workouts: 1 MB) and repeated
+failed sign-ins are refused for 15 minutes. A route longer than 3000 km is refused in any mode.
+
 ## Ride screen
 
 * Auto start when you pedal, auto pause after 3 s without power or cadence, auto resume. On

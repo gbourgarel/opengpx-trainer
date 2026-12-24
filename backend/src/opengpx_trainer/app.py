@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, version
+from . import auth, limits, version
 from .ant.calibration import CalibrationError
 from .ant.hub import SensorHub
 from .ant.scan import scan_ant
@@ -582,6 +582,26 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     app.state.accounts = accounts
     if accounts is not None:
         app.include_router(auth.router(accounts))
+
+    if accounts is not None:
+
+        @app.middleware("http")
+        async def hosted_protections(request: Request, call_next):
+            if request.method not in SAFE_METHODS:
+                # a body of unknown length could be of any size; browsers always declare it
+                length = request.headers.get("content-length", "0")
+                if "transfer-encoding" in request.headers or not length.isdigit():
+                    return JSONResponse({"detail": "Content-Length required"}, status_code=411)
+                if int(length) > limits.body_limit(request.url.path):
+                    return JSONResponse({"detail": "Too large"}, status_code=413)
+            response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            if request.url.path.startswith("/api/"):
+                response.headers["Cache-Control"] = "no-store"
+            if request.url.scheme == "https":
+                response.headers["Strict-Transport-Security"] = "max-age=31536000"
+            return response
 
     @app.middleware("http")
     async def refuse_cross_site(request: Request, call_next):
