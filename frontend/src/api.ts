@@ -412,7 +412,7 @@ export const api = {
   connect: (kind: 'devices' | 'simulator') =>
     local<{ hub: string; warnings?: string[] }>((e) => e.connect(kind), () => req('POST', '/api/devices/connect', { kind })),
   /** browser engine: choose the sensor of a role in the browser's dialog (from a click) */
-  pair: async (role: Role) => engine?.pair(role),
+  pair: async (role: Role, allDevices = false) => engine?.pair(role, allDevices),
   unpair: async (role: Role) => engine?.unpair(role),
   scan: (seconds = 6) => req<ScanResult>('POST', `/api/devices/scan?seconds=${seconds}`),
   disconnect: () => local<unknown>((e) => e.disconnect(), () => req('POST', '/api/devices/disconnect')),

@@ -222,8 +222,8 @@ export class LocalEngine {
     return this.hub
   }
 
-  async pair(role: Role) {
-    await this.ble().pair(role)
+  async pair(role: Role, allDevices = false) {
+    await this.ble().pair(role, allDevices)
   }
 
   unpair(role: Role) {

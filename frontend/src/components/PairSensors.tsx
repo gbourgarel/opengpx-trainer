@@ -13,13 +13,19 @@ const ROLES: [Role, string, string][] = [
 export function PairSensors({ devices }: { devices?: Partial<Record<Role, DeviceStatus>> }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [retry, setRetry] = useState<Role | null>(null)
 
-  const run = (action: Promise<unknown>) => {
+  const run = (action: Promise<unknown>, role?: Role) => {
     setError(null)
+    setRetry(null)
     setBusy(true)
     action
-      // NotFoundError: the dialog was closed without a choice
-      .catch((e: Error) => e.name !== 'NotFoundError' && setError(e.message))
+      .catch((e: Error) => {
+        // NotFoundError is also what closing the dialog gives ("User cancelled…"): stay quiet then
+        if (e.name === 'NotFoundError' && /cancel/i.test(e.message)) return
+        setError(`${e.name}: ${e.message}`)
+        if (e.name === 'NotFoundError' && role) setRetry(role)
+      })
       .finally(() => setBusy(false))
   }
 
@@ -32,7 +38,7 @@ export function PairSensors({ devices }: { devices?: Partial<Record<Role, Device
             <span className="role-label">{label}</span>
             <div className="dev-field">{d?.wanted ? <b>{d.wanted}</b> : <span className="muted">{need}</span>}</div>
             <div>
-              <button type="button" disabled={busy} onClick={() => run(d?.wanted ? api.unpair(role) : api.pair(role))}>
+              <button type="button" disabled={busy} onClick={() => run(d?.wanted ? api.unpair(role) : api.pair(role), role)}>
                 {d?.wanted ? 'Remove' : 'Choose…'}
               </button>
             </div>
@@ -41,6 +47,11 @@ export function PairSensors({ devices }: { devices?: Partial<Record<Role, Device
         )
       })}
       {error && <p className="error-inline">{error}</p>}
+      {retry && (
+        <button type="button" disabled={busy} onClick={() => run(api.pair(retry, true))}>
+          Show all Bluetooth devices
+        </button>
+      )}
     </>
   )
 }
