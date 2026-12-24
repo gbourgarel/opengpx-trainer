@@ -97,6 +97,20 @@ the app (stop a ride, change the profile, upload to intervals.icu). Use it on a 
 private network only. Requests sent by other web sites open in the browser are refused (the
 `Origin` must be the app's own address), but DNS rebinding is not guarded against.
 
+### On a phone (iPhone, Android)
+
+On a narrow screen the app has its own layout: tabs at the bottom, sensors in a panel opened from
+the status line, a ride screen with pause / stop at the bottom (portrait or landscape), and the
+3D view. Two ways to use it:
+
+* **Companion screen**: the sensors stay connected to the computer, the phone shows and controls
+  the ride (LAN set-up above). Any phone browser works, Safari included. Over plain `http://` the
+  phone's screen may sleep: set its auto-lock to "never" for the ride, or serve the app over HTTPS
+  (e.g. `tailscale serve 8000`).
+* **Ride from the phone** (browser engine, below, over HTTPS): Chrome on Android; on iPhone and
+  iPad only a browser with Web Bluetooth such as Bluefy, as Safari and Chrome have none there.
+  Not yet tried with real sensors.
+
 Bluetooth sensors need nothing else (on macOS, allow Bluetooth for Terminal, see below). An
 ANT+ stick works as is on macOS. On Windows it needs the WinUSB driver once: plug the stick in,
 run [Zadig](https://zadig.akeo.ie/), pick the stick (*ANT USBStick2* or *ANT USB-m Stick*) and
@@ -177,7 +191,8 @@ needs: Bluetooth sensors (Web Bluetooth), physics, targets, telemetry and time e
 (`frontend/src/engine/`, a port of the Python engine). The server only stores the library, the
 profile and the finished rides, and writes the FIT files. Nothing is sent to it during a ride.
 
-* Chrome or Edge on a computer or Android, and HTTPS (or `localhost`): Web Bluetooth needs both.
+* Chrome or Edge on a computer or Android (Bluefy on iPhone / iPad, see "On a phone"), and HTTPS
+  (or `localhost`): Web Bluetooth needs both.
 * To try it over plain HTTP on a private network, in the browser that rides: open
   `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (`edge://flags/…`), add
   `http://<server's IP>:<port>`, enable it and relaunch the browser.

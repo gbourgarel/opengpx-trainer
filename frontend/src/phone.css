@@ -1,0 +1,697 @@
+/* Phone layout: everything under `.phone` (the class App sets, see usePhone.ts), so the
+   desktop layout is untouched. Touch targets are at least 44 px; inputs are 16 px so that iOS
+   does not zoom into them. */
+.phone {
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.phone main {
+  padding: 12px 12px calc(76px + env(safe-area-inset-bottom));
+}
+.phone button,
+.phone .button {
+  min-height: 44px;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.phone input,
+.phone select {
+  font-size: 16px;
+  min-height: 44px;
+}
+.phone input[type='checkbox'] {
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+}
+.phone .error.banner {
+  margin: 12px 12px 0;
+}
+
+.phone .tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  background: var(--panel);
+  border-top: 1px solid var(--grid);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.phone .tabbar button {
+  flex: 1;
+  min-height: 56px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+.phone .tabbar button.on {
+  color: var(--target);
+  box-shadow: inset 0 2px var(--target);
+}
+
+.phone .sensor-bar {
+  width: 100%;
+  min-height: 52px;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.phone .sensor-bar:not(.primary) {
+  justify-content: flex-start;
+  background: var(--panel);
+}
+.phone .sensor-bar-more {
+  margin-left: auto;
+  color: var(--muted);
+}
+.phone .library-switch {
+  display: flex;
+  margin-bottom: 12px;
+}
+.phone .library-switch button {
+  flex: 1;
+}
+.phone .profile-links {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.phone .profile-links button {
+  flex: 1;
+}
+.phone .sim-details {
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+.phone .sim-details summary {
+  min-height: 32px;
+}
+
+/* bottom sheet */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+.sheet {
+  width: 100%;
+  max-width: 600px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: 20px 20px 0 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet-head h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.sensor-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 36px;
+}
+.no-bt {
+  border: 1px solid var(--z4);
+  border-radius: 12px;
+  padding: 12px;
+  line-height: 1.45;
+}
+.sheet .role-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label button' 'name button' 'live button';
+}
+.sheet .role-row > :nth-child(1) {
+  grid-area: label;
+}
+.sheet .role-row > :nth-child(2) {
+  grid-area: name;
+}
+.sheet .role-row > :nth-child(3) {
+  grid-area: button;
+  align-self: center;
+}
+.sheet .role-row > :nth-child(4) {
+  grid-area: live;
+}
+
+/* dialogs */
+.phone .dialog {
+  width: calc(100% - 24px);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.phone .dialog-actions {
+  flex-wrap: wrap;
+}
+
+/* Ride tab before a ride */
+.phone .empty {
+  padding: 16px 14px;
+  text-align: left;
+}
+.phone .qs-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phone .qs-route {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.phone .qs-grid select {
+  width: 100%;
+  min-width: 0;
+}
+.phone .qs-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.phone .qs-foot .primary.big {
+  min-height: 56px;
+  font-size: 18px;
+}
+.phone .empty .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.phone .again-row button {
+  min-width: 72px;
+}
+
+/* ride screen (PhoneCockpit.tsx) */
+.phone-riding {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.phone-riding > main {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.phone-riding > main > .card {
+  margin: 12px;
+}
+.phone .ph-ride {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.phone .ph-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.phone-riding .ph-scroll {
+  padding: 10px 12px;
+}
+.phone .ride-head {
+  flex-wrap: nowrap;
+  margin-bottom: 8px;
+}
+.phone .ride-head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.phone .ride-head h2 {
+  font-size: 17px;
+  /* a long name is cut, it never widens the screen */
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+.phone .ride-head .badge:not([class*='state-'], .warn) {
+  display: none;
+}
+.phone .ph-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.phone .ph-body .card {
+  margin: 0;
+  padding: 10px 12px;
+}
+.ph-power-head,
+.ph-power-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ph-watts {
+  font-size: clamp(72px, 26vw, 112px);
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.phone .ph-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.phone .ph-tiles .metric {
+  min-width: 0;
+  padding: 6px 8px;
+}
+.phone .ph-tiles .label,
+.phone .ph-tiles .value {
+  white-space: nowrap;
+  overflow: hidden;
+}
+.phone .ph-tiles .value {
+  font-size: clamp(18px, 6.5vw, 28px);
+}
+.phone .ph-tiles .unit {
+  font-size: 12px;
+}
+.phone .ph-panes {
+  display: flex;
+  margin-bottom: 6px;
+}
+.phone .ph-panes button {
+  flex: 1;
+}
+.phone .ph-pane.map {
+  height: 260px;
+}
+.phone .ph-pane.map .card {
+  height: 100%;
+}
+.phone .ph-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--grid);
+}
+.phone:not(.phone-riding) .ph-bar {
+  margin-top: 8px;
+  border-radius: 12px;
+}
+.phone .ph-adjust,
+.phone .ph-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.phone .ph-adjust .stepper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.phone .ph-adjust .stepper button {
+  width: 56px;
+  font-size: 22px;
+}
+.phone .ph-adjust .stepper .val {
+  font-size: 20px;
+  min-width: 56px;
+  text-align: center;
+}
+.phone .ph-adjust .manual-target {
+  flex: 1;
+}
+.phone .ph-actions button {
+  flex: 1;
+  min-height: 56px;
+  font-size: 18px;
+}
+.phone .ph-actions button:first-child:not(:only-child) {
+  flex: 2;
+}
+.phone .shortcuts-help,
+.phone kbd {
+  display: none;
+}
+.sheet .adjust {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.sheet .adjust .seg {
+  display: flex;
+}
+.sheet .adjust .seg button {
+  flex: 1;
+}
+
+@media (orientation: landscape) {
+  .phone .ph-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .phone .ph-body:not(:has(.ph-panel)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .phone .ph-watts {
+    font-size: min(30vh, 14vw);
+  }
+  .phone .ph-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .phone .ph-panes button {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .phone .ph-tiles .value {
+    font-size: 20px;
+  }
+  .phone .ph-pane.map {
+    height: 180px;
+  }
+  .phone .ph-bar {
+    flex-direction: row;
+    padding-top: 6px;
+  }
+  .phone .ph-adjust,
+  .phone .ph-actions {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .phone .ph-actions button {
+    min-height: 44px;
+  }
+  .phone-riding .ride-head {
+    margin-bottom: 6px;
+  }
+}
+
+/* immersive 3D view (Immersive.tsx). Portrait: the view in the middle, power at the top with
+   three figures under it, the road ahead and the controls at the bottom (always shown: there
+   is no mouse to bring them back). The mini map is left out. */
+.phone .immersive {
+  --im-top: calc(52px + env(safe-area-inset-top));
+}
+.phone .im-top {
+  height: var(--im-top);
+  padding: env(safe-area-inset-top) 10px 0;
+  gap: 8px;
+}
+.phone .im-top .badge:not([class*='state-']) {
+  display: none;
+}
+.phone .im-exit-long {
+  display: none;
+}
+.phone .im-exit-short {
+  display: inline;
+  min-width: 18px;
+}
+.phone .im-power {
+  top: var(--im-top);
+  left: 8px;
+  right: 8px;
+  width: auto;
+  padding: 8px 12px;
+}
+.phone .im-power :is(.im-band, .im-foot, .im-source) {
+  display: none;
+}
+.phone .im-watts {
+  font-size: 56px;
+}
+.phone .im-zonebar {
+  margin-top: 8px;
+}
+.phone .im-zone,
+.phone .im-step {
+  margin-top: 6px;
+}
+.phone .im-step {
+  padding-top: 6px;
+}
+.phone .im-step b {
+  font-size: 22px;
+}
+.phone .im-tiles {
+  top: auto;
+  left: 8px;
+  right: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  /* above the road ahead, the route line and the controls */
+  bottom: calc(318px + env(safe-area-inset-bottom));
+}
+.phone .im-tile {
+  padding: 4px 8px;
+}
+.phone .im-tile:nth-child(2),
+.phone .im-tile:nth-child(5),
+.phone .im-tile small {
+  display: none;
+}
+.phone .im-tile.big {
+  grid-column: auto;
+}
+.phone .im-tile b,
+.phone .im-tile.big b {
+  font-size: 26px;
+}
+.phone .im-ahead {
+  left: 8px;
+  right: 8px;
+  width: auto;
+  bottom: calc(204px + env(safe-area-inset-bottom));
+  padding: 6px 10px 4px;
+}
+.phone .im-route {
+  left: 8px;
+  right: 8px;
+  width: auto;
+  bottom: calc(160px + env(safe-area-inset-bottom));
+}
+.phone .im-route-svg,
+.phone .im-mini {
+  display: none;
+}
+.phone .im-controls {
+  left: 8px;
+  right: 8px;
+  top: auto;
+  bottom: calc(46px + env(safe-area-inset-bottom));
+  transform: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: normal;
+}
+.phone .im-controls.hidden {
+  opacity: 1;
+  pointer-events: auto;
+}
+.phone .im-controls button {
+  font-size: 15px;
+  padding: 4px 12px;
+}
+.phone .im-controls .stepper button {
+  width: 44px;
+  font-size: 20px;
+}
+.phone .im-controls .stepper .val {
+  font-size: 17px;
+}
+.phone .im-attrib {
+  font-size: 9px;
+  left: 8px;
+  right: 8px;
+  bottom: env(safe-area-inset-bottom);
+}
+.phone .im-error,
+.phone .im-hint {
+  top: 45%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+
+@media (orientation: landscape) {
+  .phone .immersive {
+    --im-top: 46px;
+  }
+  .phone .im-power {
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    width: 230px;
+  }
+  .phone .im-power .im-step {
+    display: none;
+  }
+  .phone .im-tiles {
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    top: var(--im-top);
+    bottom: auto;
+    width: 140px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phone .im-ahead {
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    width: 230px;
+    bottom: 8px;
+  }
+  .phone .im-route {
+    display: none;
+  }
+  .phone .im-controls {
+    left: calc(250px + env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: 14px;
+  }
+  .phone .im-attrib {
+    left: 250px;
+    bottom: 0;
+  }
+}
+
+/* library, history, profile */
+.phone .toolbar > * {
+  flex: 1;
+}
+.phone .card-head {
+  flex-wrap: wrap;
+}
+.phone .grid-side,
+.phone .grid2,
+.phone .cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phone .back {
+  margin-bottom: 8px;
+}
+.phone .route-actions {
+  justify-content: stretch;
+}
+.phone .route-actions .workout-pick {
+  width: 100%;
+  margin: 0;
+}
+.phone .workout-pick select {
+  flex: 1;
+  min-width: 0;
+}
+.phone .route-actions .primary {
+  position: sticky;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 500; /* above the map */
+  width: 100%;
+  min-height: 56px;
+  font-size: 18px;
+}
+/* tables as stacked rows: a phone has no room for columns */
+.phone table,
+.phone tbody,
+.phone tr {
+  display: block;
+}
+.phone thead {
+  display: none;
+}
+.phone tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.phone td {
+  padding: 0;
+  border: 0;
+}
+.phone td:empty {
+  display: none;
+}
+.phone td:last-child,
+.phone .history td:nth-child(-n + 2) {
+  width: 100%;
+}
+.phone .history td:nth-child(2) {
+  font-weight: 600;
+}
+.phone .row-end,
+.phone .scan-actions {
+  flex-wrap: wrap;
+}
+/* the help tables stay tables, scrolled sideways */
+.phone .help table {
+  display: block;
+  overflow-x: auto;
+}
+.phone .help tbody {
+  display: table-row-group;
+}
+.phone .help tr {
+  display: table-row;
+}
+.phone .help thead {
+  display: table-header-group;
+}
+.phone .help td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--grid);
+}
+.phone .help td:last-child {
+  width: auto;
+}
+.phone .role-row,
+.phone .role-row > * {
+  min-width: 0;
+}
+.phone [hidden] {
+  display: none;
+}
+
+/* target set by hand: ±5 and ±25 only, ±10 and the label do not fit */
+.phone .manual-target {
+  flex: 1;
+  justify-content: space-between;
+  gap: 4px;
+}
+.phone .manual-target .label,
+.phone .manual-target button:nth-of-type(2),
+.phone .manual-target button:nth-of-type(5) {
+  display: none;
+}
+.phone .manual-target .mt-input {
+  width: 72px;
+}
+.phone .ph-adjust {
+  flex-wrap: nowrap;
+}
+.phone .ph-adjust:has(.stepper ~ .stepper) {
+  flex-wrap: wrap;
+}

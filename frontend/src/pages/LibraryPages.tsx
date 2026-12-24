@@ -8,6 +8,7 @@ import { ElevationProfile, WorkoutProfile } from '../components/charts'
 import { RouteMap } from '../components/RouteMap'
 import { DropOverlay } from '../components/DropOverlay'
 import { useFileDrop } from '../useFileDrop'
+import { usePhone } from '../usePhone'
 import { clampStart, indexAt, nearestIndex, startFromProfile } from '../routeStart'
 
 function FilePick({ accept, label, onFile }: { accept: string; label: string; onFile: (f: File) => void }) {
@@ -168,6 +169,7 @@ export function RoutesPage({
   canStart: boolean
   onStart: (r: RouteDetail, w: Workout | undefined, wind: WindSetting, air: RideAir, startM: number) => void
 }) {
+  const phone = usePhone() // one screen for the list, one for the chosen route
   const [list, setList] = useState<RouteSummary[]>([])
   const [wind, setWind] = useState<WindSetting>(loadWind) // last wind used, per browser
   const [sel, setSel] = useState<RouteDetail | null>(null)
@@ -255,7 +257,12 @@ export function RoutesPage({
     <div>
       {dragging && <DropOverlay text="Drop .gpx files to import them" />}
       {dropNote && <div className="hint">{dropNote}</div>}
-      <div className="toolbar">
+      {phone && sel && (
+        <button className="ghost back" onClick={() => setSel(null)}>
+          ‹ Routes
+        </button>
+      )}
+      <div className="toolbar" hidden={phone && !!sel}>
         <FilePick
           accept=".gpx"
           label="Import GPX"
@@ -272,7 +279,7 @@ export function RoutesPage({
       </div>
       {error && <div className="error">{error}</div>}
       <div className="grid-side">
-        <div className="list">
+        <div className="list" hidden={phone && !!sel}>
           {list.map((r) => (
             <div key={r.id} className={`list-item ${sel?.id === r.id ? 'sel' : ''}`} onClick={() => open(r.id)}>
               <b>{r.name}</b>
@@ -441,7 +448,7 @@ export function HistoryPage({ canUpload }: { canUpload: boolean }) {
     reload()
   }, [reload])
   return (
-    <div className="card">
+    <div className="card history">
       {msg && <div className={msg.error ? 'error' : 'hint ok'}>{msg.text}</div>}
       <table>
         <thead>

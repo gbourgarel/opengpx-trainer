@@ -206,7 +206,7 @@ export class LocalEngine {
       throw new Error(`The browser only allows sensors over HTTPS or on localhost, not on ${location.origin} (README, "Browser engine")`)
     }
     if (kind === 'devices' && !bluetoothAvailable()) {
-      throw new Error('This browser cannot use Bluetooth sensors: open this page in Chrome or Edge (on a computer or Android)')
+      throw new Error('This browser cannot use Bluetooth sensors: open this page in Chrome or Edge (on a computer or Android), or in Bluefy on iPhone and iPad')
     }
     await this.currentProfile()
     this.hub?.stop()

@@ -12,8 +12,9 @@ import { WindBadge } from '../components/Wind'
 import { indexAt } from '../routeStart'
 import { targetZone, type TargetZone } from '../targetZone'
 import { DIST_LEFT_TITLE, TIME_LEFT_TITLE } from '../liveEstimate'
-import { hrZone, powerZone } from '../zones'
+import { powerZone } from '../zones'
 import { Metric } from './RidePage'
+import { stats, type Stat } from './rideStats'
 import './ride-cockpit.css'
 
 export interface RideCtx {
@@ -42,22 +43,6 @@ const ZONE_LABEL: Record<TargetZone, string> = { on: 'On target', high: 'Slightl
 
 // ---------------------------------------------------------------------------------------
 // small stat tiles
-
-type Stat = { key: string; label: string; value: string | number | null | undefined; unit?: string; sub?: string; color?: string; title?: string }
-
-function stats(c: RideCtx): Stat[] {
-  const t = c.tel
-  const hz = hrZone(t.heart_rate_bpm, c.lthr)
-  return [
-    { key: 'time', label: 'Time', value: fmtTime(t.elapsed_s) },
-    { key: 'speed', label: 'Speed', value: t.speed_kmh?.toFixed(1), unit: 'km/h', sub: t.avg_speed_kmh != null ? `avg ${t.avg_speed_kmh.toFixed(1)}` : undefined },
-    { key: 'cad', label: 'Cadence', value: t.cadence_rpm, unit: 'rpm' },
-    { key: 'hr', label: hz ? `HR · Z${hz.n}` : 'HR', value: t.heart_rate_bpm, unit: 'bpm', color: hz?.color, title: hz ? `Heart-rate zone ${hz.n}: ${hz.name} (% of threshold HR)` : undefined },
-    // unit in the label: "437 / 437" plus a unit does not fit a narrow tile
-    { key: 'avg', label: 'Avg / NP (W)', value: t.avg_power_w != null ? `${t.avg_power_w} / ${t.np_w ?? '—'}` : null },
-    { key: 'dist', label: 'Distance', value: ((t.distance_m ?? 0) / 1000).toFixed(2), unit: 'km' },
-  ]
-}
 
 const pick = (all: Stat[], keys: string[]) => keys.map((k) => all.find((s) => s.key === k)).filter((s): s is Stat => !!s)
 
@@ -165,7 +150,7 @@ function Dial({ c }: { c: RideCtx }) {
 // ---------------------------------------------------------------------------------------
 // cards
 
-function SessionCard({ c }: { c: RideCtx }) {
+export function SessionCard({ c }: { c: RideCtx }) {
   const t = c.tel
   if (!c.workout) return null
   const done = t.workout_duration_s != null && (t.elapsed_s ?? 0) >= t.workout_duration_s
@@ -189,7 +174,7 @@ function SessionCard({ c }: { c: RideCtx }) {
 }
 
 /** Zoomed profile of what is coming, with the current grade and climb rate under it. */
-function AheadCard({ c }: { c: RideCtx }) {
+export function AheadCard({ c }: { c: RideCtx }) {
   if (!c.route || c.routePos == null) return null
   const t = c.tel
   const current = t.grade != null ? { grade: t.grade, altitude: t.altitude_m ?? 0, vamMh: t.vam_mh ?? null } : undefined
@@ -210,7 +195,7 @@ function AheadCard({ c }: { c: RideCtx }) {
 }
 
 /** Full-route profile with progress: done (distance, climbing) vs left, done part shaded. */
-function RouteProgressCard({ c }: { c: RideCtx }) {
+export function RouteProgressCard({ c }: { c: RideCtx }) {
   const t = c.tel
   if (!c.route) return null
   const total = c.route.distance_m || 1
@@ -243,7 +228,7 @@ function RouteProgressCard({ c }: { c: RideCtx }) {
   )
 }
 
-function MapCard({ c }: { c: RideCtx }) {
+export function MapCard({ c }: { c: RideCtx }) {
   if (!c.route) return null
   return (
     <div className="card map-card ck-fill">

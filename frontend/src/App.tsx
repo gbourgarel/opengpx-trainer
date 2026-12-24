@@ -18,6 +18,9 @@ import { RidePage, type ActiveRide } from './pages/RidePage'
 import { useLive } from './useLive'
 import { useWakeLock } from './wakeLock'
 import { useEscape } from './useEscape'
+import { usePhone } from './usePhone'
+import { Sheet } from './components/Sheet'
+import { PhoneSensors, SensorBar, TabBar } from './components/PhoneShell'
 
 // the guide (marked + both languages) is its own chunk, downloaded when the tab is opened
 const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })))
@@ -94,6 +97,8 @@ export default function App() {
     api.getProfile().then(setProfile).catch(() => {})
   }, [])
 
+  const phone = usePhone()
+  const [sensorSheet, setSensorSheet] = useState(false)
   const hub = tel.hub
   const dev = tel.devices
   // keep the screen on during a ride, whatever the tab shown
@@ -157,7 +162,7 @@ export default function App() {
       .connect(kind)
       .then((res) => {
         if (res.warnings?.length) setError(res.warnings.join(' · '))
-        if (browserEngine() && kind === 'devices') setPairing(true)
+        if (browserEngine() && kind === 'devices' && !phone) setPairing(true) // phone: the sheet is open
       })
       .catch((e) => setError(e.message))
       .finally(() => setConnecting(false))
@@ -262,8 +267,8 @@ export default function App() {
   const startAgain = (body: StartRequest) => api.start(body).catch((e) => setError(e.message))
 
   return (
-    <div className="app">
-      <header>
+    <div className={`app ${phone ? 'phone' : ''} ${phone && tab === 'ride' && riding ? 'phone-riding' : ''}`}>
+      {!phone && <header>
         <h1>OpenGPX Trainer</h1>
         <nav>
           {TABS.map(([k, label]) => (
@@ -321,7 +326,8 @@ export default function App() {
             </>
           )}
         </div>
-      </header>
+      </header>}
+      {phone && !connected && <div className="error banner">backend offline</div>}
       {error && (
         <div className="error banner" onClick={() => setError(null)}>
           {error}
@@ -337,7 +343,47 @@ export default function App() {
       <MapTilesContext value={tiles}>
       <main className={tab === 'ride' ? 'ride-main' : ''}>
         {pairing && hub === 'devices' && <PairDialog devices={dev} onClose={() => setPairing(false)} />}
-        {tab === 'ride' && tel.sim && <SimulatorPanel key={tel.hub ?? ''} initial={tel.sim} />}
+        {tab === 'ride' &&
+          tel.sim &&
+          (phone ? (
+            !riding && (
+              <details className="sim-details">
+                <summary>Simulator</summary>
+                <SimulatorPanel key={tel.hub ?? ''} initial={tel.sim} />
+              </details>
+            )
+          ) : (
+            <SimulatorPanel key={tel.hub ?? ''} initial={tel.sim} />
+          ))}
+        {phone && !riding && (tab === 'ride' || tab === 'workouts' || tab === 'routes') && <SensorBar hub={hub} devices={dev} onOpen={() => setSensorSheet(true)} />}
+        {phone && (tab === 'workouts' || tab === 'routes') && (
+          <div className="seg library-switch">
+            <button className={tab === 'workouts' ? 'on' : ''} onClick={() => goTab('workouts')}>
+              Workouts
+            </button>
+            <button className={tab === 'routes' ? 'on' : ''} onClick={() => goTab('routes')}>
+              Routes
+            </button>
+          </div>
+        )}
+        {phone && sensorSheet && (
+          <Sheet title="Sensors" onClose={() => setSensorSheet(false)}>
+            <PhoneSensors
+              hub={hub}
+              devices={dev}
+              simulatorOffered={!!tel.simulator_offered}
+              connecting={connecting}
+              riding={riding}
+              error={error}
+              onConnect={connect}
+              onDisconnect={() => api.disconnect().catch((e: Error) => setError(e.message))}
+              onSettings={() => {
+                setSensorSheet(false)
+                goTab('profile')
+              }}
+            />
+          </Sheet>
+        )}
         {ending?.error != null ? (
           <div className="dialog-backdrop">
             <div className="dialog" role="alertdialog" aria-label={ending.save ? 'Saving failed' : 'Stopping failed'}>
@@ -389,8 +435,23 @@ export default function App() {
         {tab === 'workouts' && <WorkoutsPage profile={profile} canStart={!!hub} onStart={startWorkout} />}
         {tab === 'routes' && <RoutesPage canStart={!!hub} onStart={startRoute} />}
         {tab === 'history' && <HistoryPage canUpload={canUpload} />}
+        {phone && tab === 'help' && (
+          <button className="ghost" onClick={() => goTab('profile')}>
+            ‹ Profile
+          </button>
+        )}
         {tab === 'profile' && (
           <>
+            {phone && (
+              <div className="profile-links">
+                <button onClick={() => goTab('help')}>Help ›</button>
+                {currentUser() && (
+                  <button disabled={riding} onClick={() => auth.logout().then(() => location.reload()).catch((e: Error) => setError(e.message))}>
+                    Log out {currentUser()?.name}
+                  </button>
+                )}
+              </div>
+            )}
             <ProfilePage onSaved={setProfile} devices={dev} onGuard={setProfileGuard} />
             <AccountCard />
           </>
@@ -421,6 +482,7 @@ export default function App() {
         )}
       </main>
       </MapTilesContext>
+      {phone && !(tab === 'ride' && riding) && <TabBar tab={tab} onTab={goTab} />}
     </div>
   )
 }

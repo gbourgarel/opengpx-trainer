@@ -10,7 +10,10 @@ import { shortcutsHelp, SOURCE_LABEL, targetSource } from '../targetSource'
 import { useStepCues } from '../stepCues'
 import type { WakeLockStatus } from '../wakeLock'
 import { Immersive } from './Immersive'
-import { RideCockpit } from './RideCockpit'
+import { RideCockpit, type RideCtx } from './RideCockpit'
+import { PhoneCockpit } from './PhoneCockpit'
+import { Sheet } from '../components/Sheet'
+import { usePhone } from '../usePhone'
 
 export interface ActiveRide {
   sessionId: string
@@ -93,6 +96,8 @@ export function RidePage({
   const [error, setError] = useState<string | null>(null)
   const [stopAsk, setStopAsk] = useState(false)
   const [follow, setFollow] = useState(true)
+  const phone = usePhone()
+  const [more, setMore] = useState(false) // phone: the sheet with all the controls
   const [sound, setSound] = useStepCues(tel) // 3-2-1 beeps before each workout step change
   const inSession = ['ready', 'running', 'paused', 'finished'].includes(tel.state)
   const route = active?.route
@@ -198,7 +203,7 @@ export function RidePage({
     return (
       <div className="card empty has-quick-start">
         <h2>Start a ride</h2>
-        {tel.state === 'disconnected' && <p className="muted">Connect the sensors first (top right).</p>}
+        {tel.state === 'disconnected' && <p className="muted">Connect the sensors first.</p>}
         {quickStart}
         {tel.state !== 'disconnected' && (
           <div className="row">
@@ -247,16 +252,16 @@ export function RidePage({
         <div className="controls">
           {canImmersive && (
             <button className="im-open" onClick={() => setImmersive(true)} title="Immersive 3D view of the route (V)">
-              ⤢ Immersive <kbd>V</kbd>
+              {phone ? '3D view' : <>⤢ Immersive <kbd>V</kbd></>}
             </button>
           )}
-          {workout && (
+          {!phone && workout && (
             <button className={sound ? '' : 'muted'} onClick={() => setSound(!sound)} title="Beeps 3-2-1 before each step change, a rising tone when the target goes up">
               {sound ? 'Sound on' : 'Sound off'}
             </button>
           )}
-          {pauseButton}
-          {stopButton}
+          {!phone && pauseButton}
+          {!phone && stopButton}
         </div>
       </div>
       {error && <div className="error">{error}</div>}
@@ -380,10 +385,34 @@ export function RidePage({
     </>
   )
 
+  const ctx: RideCtx = { tel, route, workout, ftp, lthr, routePos, doneIdx, skippedM, follow, setFollow, showGauge, remainingDist, lap, head, controls, sourceLabel }
+
+  // phone: pause / stop and the value of the target stay at the bottom, the rest in a sheet
+  const phoneBar = (
+    <>
+      <div className="ph-adjust">
+        {sourceControls(true)}
+        <button onClick={() => setMore(true)} aria-label="More controls">
+          •••
+        </button>
+      </div>
+      <div className="ph-actions">
+        {pauseButton}
+        {stopButton}
+      </div>
+    </>
+  )
+
   // Cockpit layout (RideCockpit): fits the window on desktop screens; the immersive view covers it
   return (
     <>
-      <RideCockpit c={{ tel, route, workout, ftp, lthr, routePos, doneIdx, skippedM, follow, setFollow, showGauge, remainingDist, lap, head, controls, sourceLabel }} />
+      {phone ? <PhoneCockpit c={ctx} bar={phoneBar} /> : <RideCockpit c={ctx} />}
+      {phone && more && (
+        <Sheet title="Ride controls" onClose={() => setMore(false)}>
+          {controls}
+          {workout && <button onClick={() => setSound(!sound)}>{sound ? 'Sound on' : 'Sound off'}</button>}
+        </Sheet>
+      )}
       {immersive && route && (
         <Immersive
           tel={tel}
