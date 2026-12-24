@@ -43,7 +43,14 @@ def main() -> None:
         action="store_true",
         help="offer the simulator (fake sensors) in the UI, for development or a demo",
     )
+    ap.add_argument(
+        "--browser-engine",
+        action="store_true",
+        help="run the ride and the Bluetooth sensors in the browser; this server only stores",
+    )
     args = ap.parse_args()
+    if args.browser_engine:
+        os.environ[PREFIX + "BROWSER_ENGINE"] = "1"
     if args.simulator:  # read by the app (also in the --reload worker): same as the variable
         os.environ[PREFIX + "SIMULATOR"] = "1"
     logging.basicConfig(

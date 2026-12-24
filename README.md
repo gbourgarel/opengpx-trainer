@@ -169,6 +169,29 @@ in progress). Environment variables:
 | `OPENGPX_TRAINER_ANT_LOG`  | CSV file where every raw ANT+ page and every command sent is logged; also requests the trainer's command status (page 71) every 5 s (debugging) |
 | `OPENGPX_TRAINER_FRONTEND` | built UI to serve instead of the packaged one / `frontend/dist` |
 | `OPENGPX_TRAINER_SIMULATOR` | `1`: show the Simulator button (same as `--simulator`)   |
+
+### Browser engine (hosted version, work in progress)
+
+With `--browser-engine` (or `OPENGPX_TRAINER_BROWSER_ENGINE=1`) the page runs everything a ride
+needs: Bluetooth sensors (Web Bluetooth), physics, targets, telemetry and time estimates
+(`frontend/src/engine/`, a port of the Python engine). The server only stores the library, the
+profile and the finished rides, and writes the FIT files. Nothing is sent to it during a ride.
+
+* Chrome or Edge on a computer or Android, and HTTPS (or `localhost`): Web Bluetooth needs both.
+* To try it over plain HTTP on a private network, in the browser that rides: open
+  `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (`edge://flags/…`), add
+  `http://<server's IP>:<port>`, enable it and relaunch the browser.
+* Not there yet: **user accounts** (every visitor shares the same data: do not put it on a public
+  address), ANT+, calibration, a second device following the ride, the time estimates in the
+  routes list. Sensors are chosen again after a page reload.
+* The ride is kept in the browser (IndexedDB) until the server has it, and sent at the next start
+  after a crash or a lost connection.
+
+The two engines must behave the same. `backend/tests/test_engine_reference.py` plays reference
+rides with the Python one, and `cd frontend && npm run check` replays them in the browser's.
+After changing the Python engine: `cd backend && uv run python -m tests.test_engine_reference`,
+then bring `frontend/src/engine/` along until the checks pass.
+
 ## Ride screen
 
 * Auto start when you pedal, auto pause after 3 s without power or cadence, auto resume. On

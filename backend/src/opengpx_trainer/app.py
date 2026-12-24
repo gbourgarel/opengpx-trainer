@@ -27,7 +27,7 @@ from .ant.scan import scan_ant
 from .ant.simulator import SimulatedHub
 from .ble.scan import scan_ble
 from .checkpoint import RideCheckpoint, load_checkpoint
-from .envvars import env
+from .envvars import env, flag
 from .gpx.route import Route
 from .physics.estimate import (
     Estimate,
@@ -42,7 +42,15 @@ from .profile import (
     Profile,
     ProfileError,
 )
-from .recording import MAX_CARBS_G, MAX_WATER_ML, Athlete, Recorder, write_ride_feedback
+from .recording import (
+    MAX_CARBS_G,
+    MAX_WATER_ML,
+    Athlete,
+    Recorder,
+    Sample,
+    UsedSensor,
+    write_ride_feedback,
+)
 from .sensors import MultiHub
 from .session import RideSession, choose_power, w_per_kg
 from .storage import Storage
@@ -53,6 +61,7 @@ from .workouts.parsers import parse_workout
 
 log = logging.getLogger(__name__)
 TICK_S = 0.25
+MAX_RIDE_SAMPLES = 24 * 3600  # a posted ride: 1 sample per second
 # a client that has not taken a message for this long (asleep tablet, dead Wi-Fi) is dropped;
 # it reconnects by itself when it wakes up
 WS_SEND_TIMEOUT_S = 10.0
@@ -377,6 +386,19 @@ class FeedbackBody(BaseModel):
     water_ml: int | None = Field(None, ge=0, le=MAX_WATER_ML)  # water drunk
 
 
+class RideBody(BaseModel):
+    """A ride recorded by the browser engine (frontend/src/engine), to store."""
+
+    session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    mode: Literal["erg", "gpx"]
+    name: str = Field(max_length=300)
+    started_at: dt.datetime
+    workout_name: str | None = Field(None, max_length=300)
+    start: StartBody
+    samples: list[Sample] = Field(min_length=1, max_length=MAX_RIDE_SAMPLES)
+    sensors: list[UsedSensor] = Field(default_factory=list, max_length=20)
+
+
 class RenameBody(BaseModel):
     name: str = Field(max_length=100)
 
@@ -415,6 +437,8 @@ def require_steps(w: Workout) -> None:
         raise HTTPException(422, "This workout is empty (no steps with a duration)")
 
 
+# served by the page itself with --browser-engine
+ENGINE_PATHS = ("/api/session/", "/api/devices", "/api/simulator")
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -451,7 +475,10 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     st = AppState(storage or Storage())
     # the Simulator button only with --simulator / OPENGPX_TRAINER_SIMULATOR=1 (development,
     # demos); the API itself stays available (end-to-end checks connect it directly)
-    simulator_offered = (env("SIMULATOR") or "0").lower() not in ("0", "false", "no")
+    simulator_offered = flag("SIMULATOR")
+    # --browser-engine: sensors, ride and estimates run in the page (frontend/src/engine); this
+    # server only stores, and has no engine loop
+    browser_engine = flag("BROWSER_ENGINE")
 
     saving: set[asyncio.Task] = set()  # strong refs to the background FIT writes
     upload_lock = asyncio.Lock()  # one intervals.icu upload at a time: never the same ride twice
@@ -519,11 +546,12 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             await asyncio.to_thread(st.recover_rides)  # rides left by a crash -> history
         except Exception:
             log.exception("recovering unfinished rides failed")
-        task = asyncio.create_task(engine_loop())
+        task = None if browser_engine else asyncio.create_task(engine_loop())
         try:
             yield
         finally:
-            task.cancel()
+            if task is not None:
+                task.cancel()
             st.disconnect()
             st.storage.close()
 
@@ -537,7 +565,16 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             request.headers.get("origin"), request.headers.get("host")
         ):
             return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
+        if browser_engine and request.url.path.startswith(ENGINE_PATHS):
+            return JSONResponse({"detail": "The ride engine runs in the browser"}, status_code=404)
         return await call_next(request)
+
+    @app.get("/api/config")
+    def get_config():
+        return {
+            "engine": "browser" if browser_engine else "server",
+            "simulator_offered": simulator_offered,
+        }
 
     @app.get("/api/version")
     def get_version():
@@ -749,6 +786,8 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     @app.get("/api/routes")
     def list_routes():
         # with the estimated time at 100 % effort, no wind (memoised; sync: threadpool)
+        if browser_engine:  # estimates are computed in the page, when a route is opened
+            return st.storage.list_routes()
         out = []
         for r in st.storage.list_routes():
             try:
@@ -772,6 +811,8 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     ):
         """Estimated time to ride the route (100 % effort), or with ``workout_id`` the
         distance covered during that workout on it (the route loops); from ``start_m``."""
+        if browser_engine:
+            raise HTTPException(404, "Estimates are computed in the browser")
         est = st.route_estimate(
             rid,
             reverse,
@@ -826,6 +867,15 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     def get_route(rid: int, reverse: bool = False):
         r = load_route(rid, reverse)
         return {"id": rid, "reversed": reverse, **r.summary(), **r.geometry()}
+
+    @app.get("/api/routes/{rid}/gpx")
+    def get_route_gpx(rid: int):
+        """The file as imported, for the browser engine (which resamples it itself)."""
+        gpx = st.storage.get_route_gpx(rid)
+        if gpx is None:
+            raise HTTPException(404, "Route not found")
+        name = next((r["name"] for r in st.storage.list_routes() if r["id"] == rid), "Route")
+        return {"name": name, "gpx": gpx}
 
     @app.delete("/api/routes/{rid}")
     def delete_route(rid: int):
@@ -970,6 +1020,24 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     def rides():
         return st.storage.list_rides()
 
+    @app.post("/api/rides")
+    def add_ride(body: RideBody):
+        """Store a ride recorded by the browser engine: FIT file and history. Sent again (lost
+        answer, recovery at the next start), it is not stored twice."""
+        with st._save_lock:
+            done = st.storage.ride_for_session(body.session_id)
+            if done is not None:
+                return {"ride_id": done["id"]}
+            return st._store_ride(
+                Recorder.from_samples(body.samples, body.sensors),
+                body.started_at,
+                body.mode,
+                body.name,
+                body.session_id,
+                body.workout_name,
+                body.start.model_dump(exclude_unset=True),
+            )
+
     @app.get("/api/rides/again")
     def rides_again(limit: int = 5):
         """The last distinct workout / route rides, each with the start request that rides it
@@ -1048,7 +1116,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     @app.websocket("/ws/live")
     async def live(ws: WebSocket):
         # not covered by CORS: any page could otherwise read the telemetry
-        if not same_origin(ws.headers.get("origin"), ws.headers.get("host")):
+        if browser_engine or not same_origin(ws.headers.get("origin"), ws.headers.get("host")):
             await ws.close(code=1008)  # policy violation
             return
         await ws.accept()

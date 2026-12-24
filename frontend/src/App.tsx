@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapTilesContext } from './mapTilesContext'
 import { setFallbackImagery } from './scenery/tiles'
-import { api, type DeviceStatus, type Profile, type RideAir, type RouteDetail, type StartRequest, type Workout } from './api'
+import { api, browserEngine, type DeviceStatus, type Profile, type RideAir, type RouteDetail, type StartRequest, type Workout } from './api'
 import { HistoryPage, RoutesPage, WorkoutsPage } from './pages/LibraryPages'
 import { ProfilePage } from './pages/ProfilePage'
 import type { ProfileGuard } from './profileDiff'
@@ -10,6 +10,7 @@ import { lostSensorText } from './sensorAlert'
 import { SimulatorPanel } from './components/SimulatorPanel'
 import { FeedbackDialog } from './components/FeedbackDialog'
 import { UploadPrompt } from './components/UploadPrompt'
+import { PairDialog } from './components/PairSensors'
 import { QuickStart } from './components/QuickStart'
 import type { WindSetting } from './wind'
 import { RidePage, type ActiveRide } from './pages/RidePage'
@@ -86,6 +87,7 @@ export default function App() {
   const [active, setActive] = useState<ActiveRide | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
+  const [pairing, setPairing] = useState(false) // browser engine: the sensors dialog
 
   useEffect(() => {
     api.getProfile().then(setProfile).catch(() => {})
@@ -152,7 +154,10 @@ export default function App() {
     setConnecting(true)
     api
       .connect(kind)
-      .then((res) => res.warnings?.length && setError(res.warnings.join(' · ')))
+      .then((res) => {
+        if (res.warnings?.length) setError(res.warnings.join(' · '))
+        if (browserEngine() && kind === 'devices') setPairing(true)
+      })
       .catch((e) => setError(e.message))
       .finally(() => setConnecting(false))
   }
@@ -272,9 +277,10 @@ export default function App() {
             <>
               <Dot status={dev?.trainer} label="Trainer" />
               {/* a sensor the rider does not have ("None" in Profile → Devices): no dot */}
-              {(hub !== 'devices' || profile?.power_meter_transport !== 'none') && <Dot status={dev?.power_meter} label="Power" />}
-              {(hub !== 'devices' || profile?.heart_rate_transport !== 'none') && <Dot status={dev?.heart_rate} label="HR" />}
+              {(hub !== 'devices' || browserEngine() || profile?.power_meter_transport !== 'none') && <Dot status={dev?.power_meter} label="Power" />}
+              {(hub !== 'devices' || browserEngine() || profile?.heart_rate_transport !== 'none') && <Dot status={dev?.heart_rate} label="HR" />}
               <span className="muted">{hub === 'simulator' ? 'simulator' : 'sensors'}</span>
+              {browserEngine() && hub === 'devices' && <button onClick={() => setPairing(true)}>Sensors…</button>}
               <button
                 className="ghost"
                 disabled={riding}
@@ -312,6 +318,7 @@ export default function App() {
       )}
       <MapTilesContext value={tiles}>
       <main className={tab === 'ride' ? 'ride-main' : ''}>
+        {pairing && hub === 'devices' && <PairDialog devices={dev} onClose={() => setPairing(false)} />}
         {tab === 'ride' && tel.sim && <SimulatorPanel key={tel.hub ?? ''} initial={tel.sim} />}
         {ending?.error != null ? (
           <div className="dialog-backdrop">

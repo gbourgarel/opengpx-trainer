@@ -11,7 +11,7 @@ export const CALIBRATION_LABEL: Record<CalibrationRole, string> = {
 
 /** Calibratable from the app: connected over ANT+ (or the simulator). */
 export function canCalibrate(dev?: DeviceStatus | null): boolean {
-  return !!dev?.connected && (dev.transport === 'ant' || dev.transport === 'sim')
+  return !!dev?.connected && dev.can_calibrate !== false && (dev.transport === 'ant' || dev.transport === 'sim')
 }
 
 /** Roles whose device asks for a calibration and can get one now (nothing running), unless
