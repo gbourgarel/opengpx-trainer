@@ -29,7 +29,7 @@ export function PairSensors({ devices }: { devices?: Partial<Record<Role, Device
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState<Role | null>(null)
 
-  const run = (action: Promise<unknown>, role?: Role) => {
+  const run = (action: Promise<unknown>, role?: Role, all = false) => {
     setError(null)
     setRetry(null)
     setBusy(true)
@@ -40,7 +40,7 @@ export function PairSensors({ devices }: { devices?: Partial<Record<Role, Device
         const message = err?.message ?? ''
         // NotFoundError is also what closing the dialog gives ("User cancelled…"): stay quiet then
         if (name === 'NotFoundError' && /cancel/i.test(message)) return
-        setError(describeError(e))
+        setError(`${all ? 'Without filter: ' : ''}${describeError(e)}`)
         // Some browsers (Bluefy) reject with something that is not an Error: offer it there too
         if (role && (name === 'NotFoundError' || !name)) setRetry(role)
       })
@@ -66,7 +66,7 @@ export function PairSensors({ devices }: { devices?: Partial<Record<Role, Device
       })}
       {error && <p className="error-inline">{error}</p>}
       {retry && (
-        <button type="button" disabled={busy} onClick={() => run(api.pair(retry, true))}>
+        <button type="button" disabled={busy} onClick={() => run(api.pair(retry, true), retry, true)}>
           Show all Bluetooth devices
         </button>
       )}

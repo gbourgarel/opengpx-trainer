@@ -42,12 +42,14 @@ export class BleHub extends SensorHub {
 
   /** Ask the user for the sensor of a role (from a click), then connect to it. */
   async pair(role: Role, allDevices = false): Promise<void> {
-    const optionalServices = [...Object.values(ROLE_SERVICE), SERVICE.battery, SERVICE.deviceInfo]
+    // Full 128-bit UUIDs: the 16-bit numbers are valid too, but not every browser takes them
+    const uuid = (n: number) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`
+    const optionalServices = [...Object.values(ROLE_SERVICE), SERVICE.battery, SERVICE.deviceInfo].map(uuid)
     // allDevices: no filter, for browsers (Bluefy) that find nothing with one
     const device = await navigator.bluetooth.requestDevice(
       allDevices
         ? { acceptAllDevices: true, optionalServices }
-        : { filters: [{ services: [ROLE_SERVICE[role]] }], optionalServices },
+        : { filters: [{ services: [uuid(ROLE_SERVICE[role])] }], optionalServices },
     )
     if (this.stopped) return
     if (this.links.get(device.id)?.roles.has(role)) return
