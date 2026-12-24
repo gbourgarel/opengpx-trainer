@@ -181,8 +181,8 @@ profile and the finished rides, and writes the FIT files. Nothing is sent to it 
 * To try it over plain HTTP on a private network, in the browser that rides: open
   `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (`edge://flags/…`), add
   `http://<server's IP>:<port>`, enable it and relaunch the browser.
-* Not there yet: **user accounts** (every visitor shares the same data: do not put it on a public
-  address), ANT+, calibration, a second device following the ride, the time estimates in the
+* Without `--accounts` (below) every visitor shares the same data: do not put it on a public
+  address. Not there yet: ANT+, calibration, a second device following the ride, the time estimates in the
   routes list. Sensors are chosen again after a page reload.
 * The ride is kept in the browser (IndexedDB) until the server has it, and sent at the next start
   after a crash or a lost connection.
@@ -191,6 +191,23 @@ The two engines must behave the same. `backend/tests/test_engine_reference.py` p
 rides with the Python one, and `cd frontend && npm run check` replays them in the browser's.
 After changing the Python engine: `cd backend && uv run python -m tests.test_engine_reference`,
 then bring `frontend/src/engine/` along until the checks pass.
+
+### Accounts (hosted version)
+
+`--accounts` (or `OPENGPX_TRAINER_ACCOUNTS=1`, implies the browser engine) asks visitors to sign
+in; each has their own profile, routes, workouts and rides. There is no open registration and no
+e-mail: the administrator, on the server, makes links to hand over (same
+`OPENGPX_TRAINER_DATA` as the server).
+
+```bash
+uv run opengpx-trainer invite --url https://<address>                # a new account
+uv run opengpx-trainer reset-password <name> --url https://<address>  # a new password
+uv run opengpx-trainer users
+```
+
+The **first account is the owner's**: it has the library, history and profile already in the
+data directory, which are also what the app shows without `--accounts`. Passwords are stored
+as scrypt hashes, intervals.icu keys encrypted with `secret.key` (data directory).
 
 ## Ride screen
 

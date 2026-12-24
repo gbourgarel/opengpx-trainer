@@ -267,13 +267,25 @@ class AppState:
                 return None
             started = s.started_at or dt.datetime.now(dt.UTC)
             wname = s.workout.name if s.workout is not None else None
-            s.saved = self._store_ride(rec, started, s.mode, s.name, s.id, wname, s.start_request)
+            s.saved = self._store_ride(
+                self.storage,
+                self.profile,
+                rec,
+                started,
+                s.mode,
+                s.name,
+                s.id,
+                wname,
+                s.start_request,
+            )
             if s.checkpoint is not None:
                 s.checkpoint.discard()
             return s.saved
 
     def _store_ride(
         self,
+        storage: Storage,
+        p: Profile,
         rec: Recorder,
         started: dt.datetime,
         mode: str,
@@ -283,16 +295,15 @@ class AppState:
         start: dict | None = None,
     ) -> dict:
         fname = f"{started:%Y%m%d-%H%M%S}-{mode}-{ride_key[:6]}.fit"
-        p = self.profile
         athlete = Athlete(
             ftp_w=p.ftp_w,
             weight_kg=p.rider_mass_kg,
             max_hr_bpm=p.max_hr_bpm,
             threshold_hr_bpm=p.threshold_hr_bpm,
         )
-        path = rec.write_fit(self.storage.rides_dir / fname, athlete, workout_name or name)
+        path = rec.write_fit(storage.rides_dir / fname, athlete, workout_name or name)
         summary = rec.summary()
-        rid = self.storage.add_ride(
+        rid = storage.add_ride(
             started.isoformat(timespec="seconds"), mode, name, summary, str(path), ride_key, start
         )
         self.last_ride_id = rid
@@ -315,6 +326,8 @@ class AppState:
                         else dt.datetime.fromtimestamp(samples[0].timestamp_s, dt.UTC)
                     )
                     saved = self._store_ride(
+                        self.storage,
+                        self.profile,
                         Recorder.from_samples(samples, sensors),
                         started,
                         header.get("mode", "ride"),
@@ -439,6 +452,8 @@ def require_steps(w: Workout) -> None:
 
 # served by the page itself with --browser-engine
 ENGINE_PATHS = ("/api/session/", "/api/devices", "/api/simulator")
+# with --accounts, the only API paths open to someone not signed in
+PUBLIC_PATHS = ("/api/auth/", "/api/config", "/api/version")
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -559,7 +574,9 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             st.disconnect()
             st.storage.close()
 
-    app = FastAPI(title="OpenGPX Trainer", lifespan=lifespan)
+    # no API description on a public server
+    docs = {} if accounts is None else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(title="OpenGPX Trainer", lifespan=lifespan, **docs)
     app.state.st = st
     app.state.accounts = accounts
     if accounts is not None:
@@ -574,7 +591,23 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
         if browser_engine and request.url.path.startswith(ENGINE_PATHS):
             return JSONResponse({"detail": "The ride engine runs in the browser"}, status_code=404)
+        path = request.url.path
+        if accounts is not None and path.startswith("/api/") and not path.startswith(PUBLIC_PATHS):
+            user = accounts.session_user(request.cookies.get(auth.COOKIE))
+            if user is None:
+                return JSONResponse({"detail": "Not signed in"}, status_code=401)
+            request.state.user = user
         return await call_next(request)
+
+    # every endpoint reads and writes through these two: the signed-in user's library, history
+    # and profile (without accounts, the only ones)
+    def library(request: Request) -> Storage:
+        if accounts is None:
+            return st.storage
+        return st.storage.for_user(request.state.user.scope)
+
+    def profile_of(request: Request) -> Profile:
+        return st.profile if accounts is None else library(request).load_profile()
 
     @app.get("/api/config")
     def get_config(request: Request):
@@ -593,16 +626,17 @@ def create_app(storage: Storage | None = None) -> FastAPI:
 
     # -- profile ------------------------------------------------------------------------
     @app.get("/api/profile")
-    def get_profile():
-        return st.profile.to_dict(redact_secrets=True)
+    def get_profile(request: Request):
+        return profile_of(request).to_dict(redact_secrets=True)
 
     @app.get("/api/bike-presets")
     def get_bike_presets():
         return [{"id": key, **asdict(p)} for key, p in BIKE_PRESETS.items()]
 
     @app.put("/api/profile")
-    def put_profile(body: dict):
-        current = st.profile.to_dict()
+    def put_profile(body: dict, request: Request):
+        previous = profile_of(request)
+        current = previous.to_dict()
         if not body.get("intervals_api_key"):
             body.pop("intervals_api_key", None)  # keep stored key unless a new one is sent
         current.update(body)
@@ -615,9 +649,10 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             p = Profile.from_dict(current)  # validates types and bounds of every field
         except ProfileError as e:
             raise HTTPException(422, f"Invalid profile: {e}") from e
-        devices_changed = any(getattr(p, k) != getattr(st.profile, k) for k in dev_keys)
-        st.profile = p
-        st.storage.save_profile(p)
+        devices_changed = any(getattr(p, k) != getattr(previous, k) for k in dev_keys)
+        if accounts is None:
+            st.profile = p
+        library(request).save_profile(p)
         out = p.to_dict(redact_secrets=True)
         # apply the new device choice right away when connected and no ride is in progress
         riding = st.session is not None and st.session.state in ("running", "paused")
@@ -729,11 +764,11 @@ def create_app(storage: Storage | None = None) -> FastAPI:
 
     # -- workouts -----------------------------------------------------------------------
     @app.get("/api/workouts")
-    def list_workouts():
-        return st.storage.list_workouts()
+    def list_workouts(request: Request):
+        return library(request).list_workouts()
 
     @app.post("/api/workouts/import")
-    async def import_workout(file: UploadFile = File(...)):
+    async def import_workout(request: Request, file: UploadFile = File(...)):
         text = (await file.read()).decode("utf-8", errors="replace")
         # off the event loop, like the route import (the storage may wait for its lock)
         try:
@@ -741,34 +776,35 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         except Exception as e:
             raise HTTPException(422, f"Cannot parse workout: {e}") from e
         require_steps(w)
-        wid = await asyncio.to_thread(st.storage.add_workout, w.to_dict())
+        wid = await asyncio.to_thread(library(request).add_workout, w.to_dict())
         return {"id": wid, **w.to_dict()}
 
     @app.get("/api/workouts/{wid}")
-    def get_workout(wid: int):
-        d = st.storage.get_workout(wid)
+    def get_workout(wid: int, request: Request):
+        d = library(request).get_workout(wid)
         if d is None:
             raise HTTPException(404, "Workout not found")
         return {"id": wid, **d}
 
     @app.delete("/api/workouts/{wid}")
-    def delete_workout(wid: int):
+    def delete_workout(wid: int, request: Request):
         # under the lock: a ride cannot start on this workout between the check and the delete
         with st.session_lock:
             if st.session is not None and st.session.workout_id == wid:
                 raise HTTPException(409, "This workout is used by the ride in progress")
-            st.storage.delete_workout(wid)
+            library(request).delete_workout(wid)
         return {"ok": True}
 
-    def intervals_client() -> IntervalsIcuClient:
+    def intervals_client(request: Request) -> IntervalsIcuClient:
+        p = profile_of(request)
         try:
-            return IntervalsIcuClient(st.profile.intervals_api_key, st.profile.intervals_athlete_id)
+            return IntervalsIcuClient(p.intervals_api_key, p.intervals_athlete_id)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
     @app.get("/api/intervals/planned")
-    async def intervals_planned(days_back: int = 1, days_ahead: int = 7):
-        c = intervals_client()
+    async def intervals_planned(request: Request, days_back: int = 1, days_ahead: int = 7):
+        c = intervals_client(request)
         today = dt.date.today()
         try:
             return await c.planned_workouts(
@@ -780,8 +816,8 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             await c.aclose()
 
     @app.post("/api/intervals/import/{event_id}")
-    async def intervals_import(event_id: str):
-        c = intervals_client()
+    async def intervals_import(event_id: str, request: Request):
+        c = intervals_client(request)
         try:
             w = await c.download_workout(event_id)
         except Exception as e:
@@ -789,15 +825,15 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         finally:
             await c.aclose()
         require_steps(w)
-        wid = await asyncio.to_thread(st.storage.add_workout, w.to_dict())
+        wid = await asyncio.to_thread(library(request).add_workout, w.to_dict())
         return {"id": wid, **w.to_dict()}
 
     # -- routes -------------------------------------------------------------------------
     @app.get("/api/routes")
-    def list_routes():
+    def list_routes(request: Request):
         # with the estimated time at 100 % effort, no wind (memoised; sync: threadpool)
         if browser_engine:  # estimates are computed in the page, when a route is opened
-            return st.storage.list_routes()
+            return library(request).list_routes()
         out = []
         for r in st.storage.list_routes():
             try:
@@ -842,10 +878,10 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         }
 
     @app.get("/api/routes/{rid}/weather")
-    def route_weather(rid: int):
+    def route_weather(rid: int, request: Request):
         """Current weather averaged along the route (Open-Meteo), wind at rider height. A sync
         endpoint: the request runs in the threadpool, never on the event loop."""
-        gpx = st.storage.get_route_gpx(rid)
+        gpx = library(request).get_route_gpx(rid)
         if gpx is None:
             raise HTTPException(404, "Route not found")
         try:
@@ -855,7 +891,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         return asdict(w)
 
     @app.post("/api/routes/import")
-    async def import_route(file: UploadFile = File(...)):
+    async def import_route(request: Request, file: UploadFile = File(...)):
         text = (await file.read()).decode("utf-8", errors="replace")
         # parsing + resampling a long GPX takes a while: off the event loop (engine ticks)
         try:
@@ -864,36 +900,38 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             raise HTTPException(422, f"Cannot parse GPX: {e}") from e
         if route.name == "Route" and file.filename:
             route.name = Path(file.filename).stem
-        rid = await asyncio.to_thread(st.storage.add_route, route.name, text, route.summary())
+        add = library(request).add_route
+        rid = await asyncio.to_thread(add, route.name, text, route.summary())
         return {"id": rid, **route.summary()}
 
-    def load_route(rid: int, reverse: bool = False) -> Route:
-        gpx = st.storage.get_route_gpx(rid)
+    def load_route(db: Storage, rid: int, reverse: bool = False) -> Route:
+        gpx = db.get_route_gpx(rid)
         if gpx is None:
             raise HTTPException(404, "Route not found")
         return Route.from_gpx(gpx, reverse=reverse)
 
     @app.get("/api/routes/{rid}")
-    def get_route(rid: int, reverse: bool = False):
-        r = load_route(rid, reverse)
+    def get_route(rid: int, request: Request, reverse: bool = False):
+        r = load_route(library(request), rid, reverse)
         return {"id": rid, "reversed": reverse, **r.summary(), **r.geometry()}
 
     @app.get("/api/routes/{rid}/gpx")
-    def get_route_gpx(rid: int):
+    def get_route_gpx(rid: int, request: Request):
         """The file as imported, for the browser engine (which resamples it itself)."""
-        gpx = st.storage.get_route_gpx(rid)
+        db = library(request)
+        gpx = db.get_route_gpx(rid)
         if gpx is None:
             raise HTTPException(404, "Route not found")
-        name = next((r["name"] for r in st.storage.list_routes() if r["id"] == rid), "Route")
+        name = next((r["name"] for r in db.list_routes() if r["id"] == rid), "Route")
         return {"name": name, "gpx": gpx}
 
     @app.delete("/api/routes/{rid}")
-    def delete_route(rid: int):
+    def delete_route(rid: int, request: Request):
         # the other devices rebuild the ride view from this route: keep it while it is ridden
         with st.session_lock:
             if st.session is not None and st.session.route_id == rid:
                 raise HTTPException(409, "This route is used by the ride in progress")
-            st.storage.delete_route(rid)
+            library(request).delete_route(rid)
         st.forget_route(rid)
         return {"ok": True}
 
@@ -914,7 +952,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             require_steps(workout)  # one stored before imports checked it
         if body.mode == "gpx":
             # parsing a GPX: done outside the lock
-            route = load_route(body.route_id or -1, body.reverse)
+            route = load_route(st.storage, body.route_id or -1, body.reverse)
         with st.session_lock:
             if st.hub is None:
                 raise HTTPException(409, "Connect sensors first")
@@ -1027,18 +1065,26 @@ def create_app(storage: Storage | None = None) -> FastAPI:
 
     # -- rides --------------------------------------------------------------------------
     @app.get("/api/rides")
-    def rides():
-        return st.storage.list_rides()
+    def rides(request: Request):
+        out = library(request).list_rides()
+        if accounts is not None:  # no server paths on a public server
+            for r in out:
+                r.pop("user_id", None)
+                r["fit_path"] = r["fit_path"] and Path(r["fit_path"]).name
+        return out
 
     @app.post("/api/rides")
-    def add_ride(body: RideBody):
+    def add_ride(body: RideBody, request: Request):
         """Store a ride recorded by the browser engine: FIT file and history. Sent again (lost
         answer, recovery at the next start), it is not stored twice."""
         with st._save_lock:
-            done = st.storage.ride_for_session(body.session_id)
+            db = library(request)
+            done = db.ride_for_session(body.session_id)
             if done is not None:
                 return {"ride_id": done["id"]}
             return st._store_ride(
+                db,
+                profile_of(request),
                 Recorder.from_samples(body.samples, body.sensors),
                 body.started_at,
                 body.mode,
@@ -1049,14 +1095,14 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             )
 
     @app.get("/api/rides/again")
-    def rides_again(limit: int = 5):
+    def rides_again(request: Request, limit: int = 5):
         """The last distinct workout / route rides, each with the start request that rides it
         again (``POST /api/session/start``): "Ride again" on the Ride tab."""
-        return st.storage.ride_again(max(1, min(limit, 20)))
+        return library(request).ride_again(max(1, min(limit, 20)))
 
     @app.get("/api/rides/{ride_id}/fit")
-    def ride_fit(ride_id: int):
-        r = st.storage.get_ride(ride_id)
+    def ride_fit(ride_id: int, request: Request):
+        r = library(request).get_ride(ride_id)
         if not r or not r["fit_path"] or not Path(r["fit_path"]).exists():
             raise HTTPException(404, "FIT file not found")
         return FileResponse(
@@ -1064,30 +1110,31 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         )
 
     @app.patch("/api/rides/{ride_id}")
-    def rename_ride(ride_id: int, body: RenameBody):
+    def rename_ride(ride_id: int, body: RenameBody, request: Request):
         """Rename a ride: the history and the name of the FIT file downloaded from now on.
         Not sent to intervals.icu: a ride already uploaded keeps its name there."""
         name = body.name.strip()
         if not name:
             raise HTTPException(422, "The name cannot be empty")
-        if not st.storage.rename_ride(ride_id, name):
+        if not library(request).rename_ride(ride_id, name):
             raise HTTPException(404, "Ride not found")
         return {"ok": True, "name": name}
 
     @app.delete("/api/rides/{ride_id}")
-    async def delete_ride(ride_id: int):
+    async def delete_ride(ride_id: int, request: Request):
         """Remove a ride (history row and FIT file). Never touches intervals.icu: an uploaded
         copy stays there. Under the upload lock, so an upload in flight is not cut off."""
         async with upload_lock:
-            if not await asyncio.to_thread(st.storage.delete_ride, ride_id):
+            if not await asyncio.to_thread(library(request).delete_ride, ride_id):
                 raise HTTPException(404, "Ride not found")
         return {"ok": True}
 
     @app.put("/api/rides/{ride_id}/feedback")
-    def ride_feedback(ride_id: int, body: FeedbackBody):
+    def ride_feedback(ride_id: int, body: FeedbackBody, request: Request):
         """RPE and feel of a saved ride, written into its FIT file (asked after the ride,
         before the upload). A sync endpoint: the FIT rewrite runs in the threadpool."""
-        r = st.storage.get_ride(ride_id)
+        db = library(request)
+        r = db.get_ride(ride_id)
         if not r or not r["fit_path"] or not Path(r["fit_path"]).exists():
             raise HTTPException(404, "Ride not found")
         try:
@@ -1096,20 +1143,21 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             )
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
-        st.storage.set_ride_feedback(ride_id, body.rpe, body.feel, body.carbs_g, body.water_ml)
+        db.set_ride_feedback(ride_id, body.rpe, body.feel, body.carbs_g, body.water_ml)
         return {"ok": True, "uploaded": bool(r["intervals_activity_id"])}
 
     @app.post("/api/rides/{ride_id}/upload")
-    async def ride_upload(ride_id: int):
+    async def ride_upload(ride_id: int, request: Request):
         """Send the ride's FIT file to intervals.icu, once: a ride already uploaded (another
         click, another device) returns its activity id without sending it again."""
+        db = library(request)
         async with upload_lock:
-            r = st.storage.get_ride(ride_id)
+            r = db.get_ride(ride_id)
             if not r or not r["fit_path"] or not Path(r["fit_path"]).exists():
                 raise HTTPException(404, "Ride not found")
             if r["intervals_activity_id"]:
                 return {"intervals_activity_id": r["intervals_activity_id"], "already": True}
-            c = intervals_client()
+            c = intervals_client(request)
             try:
                 res = await c.upload_activity(
                     Path(r["fit_path"]).read_bytes(), Path(r["fit_path"]).name, r["name"]
@@ -1119,7 +1167,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             finally:
                 await c.aclose()
             aid = str(res.get("id", ""))
-            st.storage.set_ride_intervals_id(ride_id, aid)
+            db.set_ride_intervals_id(ride_id, aid)
             return {"intervals_activity_id": aid, "already": False}
 
     # -- live telemetry -----------------------------------------------------------------
