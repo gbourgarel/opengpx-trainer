@@ -9,11 +9,14 @@ def test_a_backup_can_be_used_as_a_data_directory(tmp_path):
     s.secrets.create()
     s.add_workout({"name": "w"})
     (s.rides_dir / "a.fit").write_bytes(b"fit")
+    s.add_ride("2026-12-24T10:00:00", "erg", "ride", {}, str(s.rides_dir / "a.fit"))
     out = backup(s.data_dir, tmp_path / "backups")  # while open, as with the server running
     s.close()
     copy = Storage(out)
     assert [w["name"] for w in copy.list_workouts()] == ["w"]
     assert (copy.rides_dir / "a.fit").read_bytes() == b"fit" and copy.secrets.path.is_file()
+    # its rides are its own files, not the originals
+    assert copy.list_rides()[0]["fit_path"] == str((out / "rides" / "a.fit").resolve())
     copy.close()
 
 

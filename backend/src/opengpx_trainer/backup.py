@@ -11,6 +11,21 @@ from .secretbox import KEY_NAME
 from .storage import DB_NAME
 
 
+def _point_to_copies(db: sqlite3.Connection, rides: Path, copies: Path) -> None:
+    """The database holds the paths of the FIT files: used where it is, the copy must not read
+    nor change the originals."""
+    tables = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rides'")
+    if not tables.fetchone():
+        return
+    rows = db.execute("SELECT id, fit_path FROM rides WHERE fit_path IS NOT NULL").fetchall()
+    for ride_id, fit_path in rows:
+        path = Path(fit_path).resolve()
+        if path.is_relative_to(rides.resolve()):
+            new = str(copies.resolve() / path.relative_to(rides.resolve()))
+            db.execute("UPDATE rides SET fit_path=? WHERE id=?", (new, ride_id))
+    db.commit()
+
+
 def backup(data_dir: Path, destination: Path) -> Path:
     """Copy the database, the FIT files and the secret key into a new dated folder of
     ``destination`` (readable by its owner only), and return it."""
@@ -21,6 +36,7 @@ def backup(data_dir: Path, destination: Path) -> Path:
     source, copy = sqlite3.connect(data_dir / DB_NAME), sqlite3.connect(out / DB_NAME)
     try:
         source.backup(copy)  # consistent, unlike copying the file
+        _point_to_copies(copy, data_dir / "rides", out / "rides")
     finally:
         source.close()
         copy.close()
