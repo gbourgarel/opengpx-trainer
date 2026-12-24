@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapTilesContext } from './mapTilesContext'
 import { setFallbackImagery } from './scenery/tiles'
-import { api, browserEngine, type DeviceStatus, type Profile, type RideAir, type RouteDetail, type StartRequest, type Workout } from './api'
+import { api, auth, browserEngine, currentUser, type DeviceStatus, type Profile, type RideAir, type RouteDetail, type StartRequest, type Workout } from './api'
 import { HistoryPage, RoutesPage, WorkoutsPage } from './pages/LibraryPages'
 import { ProfilePage } from './pages/ProfilePage'
 import type { ProfileGuard } from './profileDiff'
@@ -300,6 +300,23 @@ export default function App() {
                   Simulator
                 </button>
               )}
+            </>
+          )}
+          {currentUser() && (
+            <>
+              <span className="muted">{currentUser()?.name}</span>
+              <button
+                className="ghost"
+                disabled={riding}
+                onClick={() =>
+                  auth
+                    .logout()
+                    .then(() => location.reload())
+                    .catch((e: Error) => setError(e.message))
+                }
+              >
+                Log out
+              </button>
             </>
           )}
         </div>

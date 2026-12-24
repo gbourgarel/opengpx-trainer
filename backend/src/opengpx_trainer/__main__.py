@@ -27,6 +27,35 @@ def open_browser_when_up(host: str, port: int, timeout_s: float = 30.0) -> None:
     webbrowser.open(f"http://{connect_host}:{port}")
 
 
+def administer(args: argparse.Namespace) -> None:
+    """The account commands, on the data directory of the server (running or not)."""
+    from .auth import INVITE_S, Accounts
+    from .storage import Storage
+
+    storage = Storage()
+    try:
+        accounts = Accounts(storage)
+        if args.command == "users":
+            for u in accounts.users():
+                print(f"{u.name}{' (owner)' if u.is_owner else ''}")
+            return
+        user_id = None
+        if args.command == "reset-password":
+            user = accounts.find(args.name)
+            if user is None:
+                raise SystemExit(f"No user named {args.name}")
+            user_id = user.id
+        elif not accounts.users():
+            print("No account yet: the one made with this link is the owner's, with the")
+            print("library, history and profile already there.")
+        token = accounts.create_invite(user_id)
+        # after "#": never sent to a server, so not in its logs
+        print(f"{args.url.rstrip('/')}/#invite={token}")
+        print(f"Usable once, within {INVITE_S // 86400} days.")
+    finally:
+        storage.close()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description="OpenGPX Trainer: ride any GPX route or workout on a home trainer"
@@ -48,7 +77,24 @@ def main() -> None:
         action="store_true",
         help="run the ride and the Bluetooth sensors in the browser; this server only stores",
     )
+    ap.add_argument(
+        "--accounts",
+        action="store_true",
+        help="hosted version: sign-in with accounts made by invitation (implies --browser-engine)",
+    )
+    commands = ap.add_subparsers(dest="command", title="account administration (--accounts)")
+    invite = commands.add_parser("invite", help="make an invitation link for a new account")
+    reset = commands.add_parser("reset-password", help="make a link to set a new password")
+    reset.add_argument("name")
+    for p in (invite, reset):
+        p.add_argument("--url", default="http://localhost:8000", help="address of the app")
+    commands.add_parser("users", help="list the accounts")
     args = ap.parse_args()
+    if args.command:
+        administer(args)
+        return
+    if args.accounts:
+        os.environ[PREFIX + "ACCOUNTS"] = "1"
     if args.browser_engine:
         os.environ[PREFIX + "BROWSER_ENGINE"] = "1"
     if args.simulator:  # read by the app (also in the --reload worker): same as the variable

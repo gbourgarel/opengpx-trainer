@@ -371,10 +371,33 @@ const upload = <T,>(url: string, file: File) => {
 
 let engine: LocalEngine | null = null
 
-/** Ask the server which engine rides: to be awaited before the app is shown. */
+export interface User {
+  id: number
+  name: string
+  is_owner: boolean
+}
+
+let user: User | null = null
+
+/** The signed-in user (hosted version), null without accounts. */
+export const currentUser = () => user
+
+/** Ask the server which engine rides: to be awaited before the app is shown. False when the
+ * sign-in page is to be shown instead. */
 export async function initApi() {
-  const c = await req<{ engine: 'server' | 'browser'; simulator_offered: boolean }>('GET', '/api/config')
+  const c = await req<{ engine: 'server' | 'browser'; simulator_offered: boolean; accounts: boolean; user: User | null }>('GET', '/api/config')
+  user = c.user
+  if (c.accounts && !user) return false
   if (c.engine === 'browser') engine = new (await import('./engine/local')).LocalEngine(req, c.simulator_offered)
+  return true
+}
+
+export const auth = {
+  /** The name whose password the link resets, null for a new account. */
+  invite: (token: string) => req<{ reset_name: string | null }>('POST', '/api/auth/invite', { token }),
+  register: (token: string, name: string, password: string) => req<{ user: User }>('POST', '/api/auth/register', { token, name, password }),
+  login: (name: string, password: string) => req<{ user: User }>('POST', '/api/auth/login', { name, password }),
+  logout: () => req<{ ok: boolean }>('POST', '/api/auth/logout'),
 }
 
 /** The engine of this page, null when the server rides. */

@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import version
+from . import auth, version
 from .ant.calibration import CalibrationError
 from .ant.hub import SensorHub
 from .ant.scan import scan_ant
@@ -479,6 +479,10 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     # --browser-engine: sensors, ride and estimates run in the page (frontend/src/engine); this
     # server only stores, and has no engine loop
     browser_engine = flag("BROWSER_ENGINE")
+    # --accounts: the hosted version, each user with their own library, history and profile
+    accounts = auth.Accounts(st.storage) if flag("ACCOUNTS") else None
+    if accounts is not None:
+        browser_engine = True  # the server holds one ride: it cannot ride for several users
 
     saving: set[asyncio.Task] = set()  # strong refs to the background FIT writes
     upload_lock = asyncio.Lock()  # one intervals.icu upload at a time: never the same ride twice
@@ -557,6 +561,9 @@ def create_app(storage: Storage | None = None) -> FastAPI:
 
     app = FastAPI(title="OpenGPX Trainer", lifespan=lifespan)
     app.state.st = st
+    app.state.accounts = accounts
+    if accounts is not None:
+        app.include_router(auth.router(accounts))
 
     @app.middleware("http")
     async def refuse_cross_site(request: Request, call_next):
@@ -570,10 +577,13 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         return await call_next(request)
 
     @app.get("/api/config")
-    def get_config():
+    def get_config(request: Request):
+        user = accounts and accounts.session_user(request.cookies.get(auth.COOKIE))
         return {
             "engine": "browser" if browser_engine else "server",
             "simulator_offered": simulator_offered,
+            "accounts": accounts is not None,
+            "user": auth.user_info(user),
         }
 
     @app.get("/api/version")
