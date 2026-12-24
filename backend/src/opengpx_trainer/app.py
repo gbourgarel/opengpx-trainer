@@ -16,11 +16,11 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, limits, version
+from . import account, auth, limits, version
 from .ant.calibration import CalibrationError
 from .ant.hub import SensorHub
 from .ant.scan import scan_ant
@@ -413,6 +413,10 @@ class RideBody(BaseModel):
     sensors: list[UsedSensor] = Field(default_factory=list, max_length=20)
 
 
+class DeleteAccountBody(BaseModel):
+    password: str = Field(max_length=auth.PASSWORD_MAX)
+
+
 class RenameBody(BaseModel):
     name: str = Field(max_length=100)
 
@@ -644,6 +648,30 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     def get_version():
         """The installed version (Help tab), None when the package is not installed."""
         return {"version": version()}
+
+    # -- account (--accounts) ------------------------------------------------------------
+    if accounts is not None:
+
+        @app.get("/api/account/export")
+        def export_account(request: Request):
+            return Response(
+                account.export_zip(library(request)),
+                media_type="application/zip",
+                headers={"Content-Disposition": 'attachment; filename="opengpx-trainer.zip"'},
+            )
+
+        @app.post("/api/account/delete")
+        def delete_account(body: DeleteAccountBody, request: Request, response: Response):
+            user = request.state.user
+            try:
+                accounts.login(user.name, body.password)  # a session left open is not enough
+                account.delete_user(accounts, user)
+            except auth.AuthError as e:
+                raise HTTPException(403, str(e)) from e
+            except ValueError as e:
+                raise HTTPException(409, str(e)) from e
+            response.delete_cookie(auth.COOKIE)
+            return {"ok": True}
 
     # -- profile ------------------------------------------------------------------------
     @app.get("/api/profile")

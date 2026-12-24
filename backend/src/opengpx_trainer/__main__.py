@@ -29,6 +29,7 @@ def open_browser_when_up(host: str, port: int, timeout_s: float = 30.0) -> None:
 
 def administer(args: argparse.Namespace) -> None:
     """The account commands, on the data directory of the server (running or not)."""
+    from .account import delete_user
     from .auth import INVITE_S, Accounts
     from .storage import Storage
 
@@ -38,6 +39,18 @@ def administer(args: argparse.Namespace) -> None:
         if args.command == "users":
             for u in accounts.users():
                 print(f"{u.name}{' (owner)' if u.is_owner else ''}")
+            return
+        if args.command == "delete-user":
+            user = accounts.find(args.name)
+            if user is None:
+                raise SystemExit(f"No user named {args.name}")
+            if input(f"Delete {user.name} and all their data? Type the name: ") != user.name:
+                raise SystemExit("Nothing deleted")
+            try:
+                delete_user(accounts, user)
+            except ValueError as e:
+                raise SystemExit(str(e)) from e
+            print("Deleted")
             return
         user_id = None
         if args.command == "reset-password":
@@ -89,6 +102,8 @@ def main() -> None:
     for p in (invite, reset):
         p.add_argument("--url", default="http://localhost:8000", help="address of the app")
     commands.add_parser("users", help="list the accounts")
+    delete = commands.add_parser("delete-user", help="delete an account and all its data")
+    delete.add_argument("name")
     args = ap.parse_args()
     if args.command:
         administer(args)

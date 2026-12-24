@@ -203,7 +203,11 @@ e-mail: the administrator, on the server, makes links to hand over (same
 uv run opengpx-trainer invite --url https://<address>                # a new account
 uv run opengpx-trainer reset-password <name> --url https://<address>  # a new password
 uv run opengpx-trainer users
+uv run opengpx-trainer delete-user <name>
 ```
+
+In the Profile tab, each user can download their data (zip) or delete their account (the
+owner's cannot be deleted: its data is the local app's).
 
 The **first account is the owner's**: it has the library, history and profile already in the
 data directory, which are also what the app shows without `--accounts`. Passwords are stored

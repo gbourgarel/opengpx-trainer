@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import shutil
 import sqlite3
 import threading
 from datetime import UTC, datetime
@@ -131,6 +132,17 @@ class Storage:
         view.rides_dir = self.rides_dir / str(scope)  # FIT names come from the client
         view.rides_dir.mkdir(exist_ok=True)
         return view
+
+    def delete_all(self) -> None:
+        """Every row and FIT file of this user (see ``for_user``; never the owner's)."""
+        if self.scope is None:
+            raise ValueError("The owner's data is not deleted this way")
+        with self._lock:
+            for table in ("workouts", "routes", "rides"):
+                self._db.execute(f"DELETE FROM {table} WHERE user_id=?", (self.scope,))
+            self._db.execute("DELETE FROM settings WHERE key=?", (self._profile_key,))
+            self._db.commit()
+        shutil.rmtree(self.rides_dir, ignore_errors=True)
 
     def _relocate_fit_files(self) -> None:
         """Rides store the absolute path of their FIT file: after the data directory was moved

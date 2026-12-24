@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { auth } from '../api'
+import { PrivacyNotice } from '../components/PrivacyNotice'
 
 /** Hosted version: sign in, or make the account (or new password) of an invitation link. */
 export function LoginPage({ invite }: { invite: string | null }) {
@@ -70,6 +71,7 @@ export function LoginPage({ invite }: { invite: string | null }) {
             {busy ? 'Please wait…' : invite ? 'Save' : 'Sign in'}
           </button>
           {!invite && <p className="muted">Accounts are by invitation. Forgotten password: ask for a new link.</p>}
+          <PrivacyNotice />
         </form>
       )}
     </div>

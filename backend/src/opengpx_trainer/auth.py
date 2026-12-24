@@ -85,6 +85,11 @@ class Accounts:
         r = self.storage._query_one("SELECT * FROM users WHERE name=?", (name,))
         return self._user(r) if r else None
 
+    def remove(self, user_id: int) -> None:
+        """The account itself and what signs it in (its data: ``account.delete_user``)."""
+        for table, column in (("sessions", "user_id"), ("invites", "user_id"), ("users", "id")):
+            self.storage._exec(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
+
     # -- invitations --------------------------------------------------------------------
     def create_invite(self, user_id: int | None = None, ttl_s: float = INVITE_S) -> str:
         """A token for a new account, or (``user_id``) for a new password."""

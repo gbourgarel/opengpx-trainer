@@ -398,6 +398,7 @@ export const auth = {
   register: (token: string, name: string, password: string) => req<{ user: User }>('POST', '/api/auth/register', { token, name, password }),
   login: (name: string, password: string) => req<{ user: User }>('POST', '/api/auth/login', { name, password }),
   logout: () => req<{ ok: boolean }>('POST', '/api/auth/logout'),
+  deleteAccount: (password: string) => req<{ ok: boolean }>('POST', '/api/account/delete', { password }),
 }
 
 /** The engine of this page, null when the server rides. */

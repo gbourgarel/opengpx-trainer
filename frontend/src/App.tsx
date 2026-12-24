@@ -11,6 +11,7 @@ import { SimulatorPanel } from './components/SimulatorPanel'
 import { FeedbackDialog } from './components/FeedbackDialog'
 import { UploadPrompt } from './components/UploadPrompt'
 import { PairDialog } from './components/PairSensors'
+import { AccountCard } from './components/AccountCard'
 import { QuickStart } from './components/QuickStart'
 import type { WindSetting } from './wind'
 import { RidePage, type ActiveRide } from './pages/RidePage'
@@ -388,7 +389,12 @@ export default function App() {
         {tab === 'workouts' && <WorkoutsPage profile={profile} canStart={!!hub} onStart={startWorkout} />}
         {tab === 'routes' && <RoutesPage canStart={!!hub} onStart={startRoute} />}
         {tab === 'history' && <HistoryPage canUpload={canUpload} />}
-        {tab === 'profile' && <ProfilePage onSaved={setProfile} devices={dev} onGuard={setProfileGuard} />}
+        {tab === 'profile' && (
+          <>
+            <ProfilePage onSaved={setProfile} devices={dev} onGuard={setProfileGuard} />
+            <AccountCard />
+          </>
+        )}
         {tab === 'help' && (
           <Suspense fallback={<div className="hint">Loading the guide…</div>}>
             <HelpPage />

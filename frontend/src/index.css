@@ -1449,3 +1449,16 @@ button.big {
   gap: 4px;
   color: var(--muted);
 }
+.privacy {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.account form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.account form p {
+  flex-basis: 100%;
+}
