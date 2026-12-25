@@ -221,7 +221,13 @@ uv run opengpx-trainer invite --url https://<address>                # a new acc
 uv run opengpx-trainer reset-password <name> --url https://<address>  # a new password
 uv run opengpx-trainer users
 uv run opengpx-trainer delete-user <name>
+uv run opengpx-trainer import <name> <folder>      # bring the data of a local install
 ```
+
+`import` adds the history (with its FIT files), routes, workouts and profile of a local install
+to an account. Its user quits the app and sends their data folder (`~/.opengpx-trainer`), which
+you unzip. What the account already has is not added twice. A profile already filled in online
+is kept (`--profile` replaces it), and the intervals.icu API key is never imported.
 
 In the Profile tab, each user can download their data (zip) or delete their account (the
 owner's cannot be deleted: its data is the local app's).

@@ -5,6 +5,7 @@ import socket
 import threading
 import time
 import webbrowser
+from pathlib import Path
 
 import uvicorn
 
@@ -31,6 +32,7 @@ def administer(args: argparse.Namespace) -> None:
     """The account commands, on the data directory of the server (running or not)."""
     from .account import delete_user
     from .auth import INVITE_S, Accounts
+    from .importer import import_data
     from .storage import Storage
 
     storage = Storage()
@@ -39,6 +41,17 @@ def administer(args: argparse.Namespace) -> None:
         if args.command == "users":
             for u in accounts.users():
                 print(f"{u.name}{' (owner)' if u.is_owner else ''}")
+            return
+        if args.command == "import":
+            user = accounts.find(args.name)
+            if user is None:
+                raise SystemExit(f"No user named {args.name}")
+            library = storage.for_user(user.scope)
+            try:
+                done = import_data(library, Path(args.folder).expanduser(), args.profile)
+            except ValueError as e:
+                raise SystemExit(str(e)) from e
+            print(done)
             return
         if args.command == "delete-user":
             user = accounts.find(args.name)
@@ -104,12 +117,18 @@ def main() -> None:
     commands.add_parser("users", help="list the accounts")
     delete = commands.add_parser("delete-user", help="delete an account and all its data")
     delete.add_argument("name")
+    take = commands.add_parser(
+        "import", help="add the history and library of a local install to an account"
+    )
+    take.add_argument("name")
+    take.add_argument("folder", help="their data folder (.opengpx-trainer), unzipped")
+    take.add_argument(
+        "--profile", action="store_true", help="also replace a profile already filled in"
+    )
     save = commands.add_parser("backup", help="copy the data into a dated folder")
     save.add_argument("destination")
     args = ap.parse_args()
     if args.command == "backup":
-        from pathlib import Path
-
         from .backup import backup
         from .storage import default_data_dir
 

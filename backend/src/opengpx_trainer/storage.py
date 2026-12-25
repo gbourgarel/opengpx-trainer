@@ -303,7 +303,7 @@ class Storage:
         with self._lock:
             rows = self._db.execute(
                 "SELECT started_at, duration_s, start FROM rides "
-                "WHERE start IS NOT NULL AND user_id IS ? ORDER BY id DESC",
+                "WHERE start IS NOT NULL AND user_id IS ? ORDER BY started_at DESC, id DESC",
                 (self.scope,),
             ).fetchall()
             mine = (self.scope,)
@@ -342,7 +342,10 @@ class Storage:
         return dict(r) if r else None
 
     def list_rides(self) -> list[dict]:
-        rows = self._query("SELECT * FROM rides WHERE user_id IS ? ORDER BY id DESC", (self.scope,))
+        rows = self._query(
+            "SELECT * FROM rides WHERE user_id IS ? ORDER BY started_at DESC, id DESC",
+            (self.scope,),
+        )
         out = []
         for r in rows:
             d = dict(r)
