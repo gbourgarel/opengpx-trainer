@@ -481,6 +481,18 @@ def same_origin(origin: str | None, host: str | None) -> bool:
     )
 
 
+class FrontendFiles(StaticFiles):
+    """The built UI. Only the files of ``assets/`` have a content hash in their name; the others
+    (``index.html`` first) are revalidated at each use: a browser keeping an old page would ask
+    for scripts that an update has removed."""
+
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        if not scope["path"].startswith("/assets/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def frontend_dir() -> Path | None:
     """The built UI to serve: ``OPENGPX_TRAINER_FRONTEND``, else the copy packaged in the wheel
     (``opengpx_trainer/web``, see ``hatch_build.py``), else ``frontend/dist`` of the
@@ -1264,6 +1276,6 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     # -- built frontend (production) ----------------------------------------------------
     dist = frontend_dir()
     if dist is not None:
-        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+        app.mount("/", FrontendFiles(directory=dist, html=True), name="frontend")
 
     return app
