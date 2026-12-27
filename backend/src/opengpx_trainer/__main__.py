@@ -1,4 +1,5 @@
 import argparse
+import copy
 import logging
 import os
 import socket
@@ -26,6 +27,14 @@ def open_browser_when_up(host: str, port: int, timeout_s: float = 30.0) -> None:
     else:
         return
     webbrowser.open(f"http://{connect_host}:{port}")
+
+
+def log_config() -> dict:
+    """uvicorn's logging configuration with the time on each line (requests included)."""
+    config = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
+    for formatter in config["formatters"].values():
+        formatter["fmt"] = "%(asctime)s " + formatter["fmt"]
+    return config
 
 
 def administer(args: argparse.Namespace) -> None:
@@ -159,6 +168,7 @@ def main() -> None:
         host=args.host,
         port=args.port,
         reload=args.reload,
+        log_config=log_config(),
     )
 
 
