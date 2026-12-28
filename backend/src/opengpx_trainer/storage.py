@@ -262,6 +262,13 @@ class Storage:
         r = self._query_one("SELECT gpx FROM routes WHERE id=? AND user_id IS ?", (rid, self.scope))
         return r["gpx"] if r else None
 
+    def get_route(self, rid: int) -> tuple[str, str] | None:
+        """Name (in the library) and GPX file of a route."""
+        r = self._query_one(
+            "SELECT name, gpx FROM routes WHERE id=? AND user_id IS ?", (rid, self.scope)
+        )
+        return (r["name"], r["gpx"]) if r else None
+
     def delete_route(self, rid: int) -> None:
         self._exec("DELETE FROM routes WHERE id=? AND user_id IS ?", (rid, self.scope))
 

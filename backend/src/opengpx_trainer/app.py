@@ -168,10 +168,11 @@ class AppState:
             if route is not None:
                 self._routes.move_to_end((rid, reverse))
                 return route
-        gpx = self.storage.get_route_gpx(rid)
-        if gpx is None:
+        stored = self.storage.get_route(rid)
+        if stored is None:
             return None
-        route = Route.from_gpx(gpx, reverse=reverse)
+        name, gpx = stored
+        route = Route.from_gpx(gpx, reverse=reverse, name=name)
         with self._estimates_lock:
             self._routes[(rid, reverse)] = route
             while len(self._routes) > ROUTE_CACHE_SIZE:
@@ -969,10 +970,11 @@ def create_app(storage: Storage | None = None) -> FastAPI:
         return {"id": rid, **route.summary()}
 
     def load_route(db: Storage, rid: int, reverse: bool = False) -> Route:
-        gpx = db.get_route_gpx(rid)
-        if gpx is None:
+        stored = db.get_route(rid)
+        if stored is None:
             raise HTTPException(404, "Route not found")
-        return Route.from_gpx(gpx, reverse=reverse)
+        name, gpx = stored
+        return Route.from_gpx(gpx, reverse=reverse, name=name)
 
     @app.get("/api/routes/{rid}")
     def get_route(rid: int, request: Request, reverse: bool = False):
@@ -982,11 +984,10 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     @app.get("/api/routes/{rid}/gpx")
     def get_route_gpx(rid: int, request: Request):
         """The file as imported, for the browser engine (which resamples it itself)."""
-        db = library(request)
-        gpx = db.get_route_gpx(rid)
-        if gpx is None:
+        stored = library(request).get_route(rid)
+        if stored is None:
             raise HTTPException(404, "Route not found")
-        name = next((r["name"] for r in db.list_routes() if r["id"] == rid), "Route")
+        name, gpx = stored
         return {"name": name, "gpx": gpx}
 
     @app.delete("/api/routes/{rid}")

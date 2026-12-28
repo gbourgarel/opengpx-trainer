@@ -1,5 +1,6 @@
 """API-level regression tests (code review 2026-10-31)."""
 
+import re
 import time
 from pathlib import Path
 
@@ -778,3 +779,19 @@ def test_version_is_shown(client):
 
     assert client.get("/api/version").json() == {"version": version()}
     assert version() is not None  # installed (uv sync): the Help tab and --version show it
+
+
+def test_a_gpx_without_a_name_is_ridden_under_its_file_name(client):
+    """KNOWN_ISSUES #50: the ride, its FIT and the history said "Route"."""
+    from tests.test_gpx_workouts import make_gpx
+
+    c = client
+    gpx = re.sub(r"<name>.*?</name>", "", make_gpx())
+    assert "<name>" not in gpx
+    rid = c.post("/api/routes/import", files={"file": ("Col du Test.gpx", gpx)}).json()["id"]
+    assert c.get(f"/api/routes/{rid}").json()["name"] == "Col du Test"
+    assert c.st.parsed_route(rid).name == "Col du Test"
+    assert c.post("/api/devices/connect", json={"kind": "simulator"}).status_code == 200
+    start = {"mode": "gpx", "route_id": rid, "reverse": True}
+    r = c.post("/api/session/start", json=start).json()
+    assert r["name"] == "Col du Test (reverse)"

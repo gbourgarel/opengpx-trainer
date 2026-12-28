@@ -99,16 +99,17 @@ class Route:
 
     # --- construction ----------------------------------------------------------------------
     @classmethod
-    def from_gpx(cls, text: str, reverse: bool = False, **kwargs) -> Route:
+    def from_gpx(cls, text: str, reverse: bool = False, name: str | None = None, **kwargs) -> Route:
         """Route from a GPX file; ``reverse``: ridden from its end to its start (a climb
-        becomes its descent), named "<name> (reverse)"."""
+        becomes its descent), named "<name> (reverse)". ``name``: the one it has in the
+        library, instead of the file's (which may have none)."""
         gpx = gpxpy.parse(text)
         pts = [p for t in gpx.tracks for s in t.segments for p in s.points]
         if not pts:
             pts = [p for r in gpx.routes for p in r.points]
         if not pts:
             raise ValueError("GPX contains no track or route points")
-        name = gpx.name or (gpx.tracks[0].name if gpx.tracks else None) or "Route"
+        name = name or gpx.name or (gpx.tracks[0].name if gpx.tracks else None) or "Route"
         ele = np.array([p.elevation if p.elevation is not None else np.nan for p in pts], float)
         if np.all(np.isnan(ele)):
             ele[:] = 0.0  # TODO: fetch elevation from a DEM when the GPX has none
