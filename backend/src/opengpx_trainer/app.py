@@ -54,6 +54,7 @@ from .recording import (
 from .sensors import MultiHub
 from .session import RideSession, choose_power, w_per_kg
 from .storage import Storage
+from .textfile import decode_text
 from .weather import current_weather
 from .workouts.intervals_icu import IntervalsIcuClient
 from .workouts.model import Workout
@@ -834,7 +835,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
 
     @app.post("/api/workouts/import")
     async def import_workout(request: Request, file: UploadFile = File(...)):
-        text = (await file.read()).decode("utf-8", errors="replace")
+        text = decode_text(await file.read())
         # off the event loop, like the route import (the storage may wait for its lock)
         try:
             w = await asyncio.to_thread(parse_workout, text, file.filename or "workout.zwo")
@@ -957,7 +958,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
 
     @app.post("/api/routes/import")
     async def import_route(request: Request, file: UploadFile = File(...)):
-        text = (await file.read()).decode("utf-8", errors="replace")
+        text = decode_text(await file.read())
         # parsing + resampling a long GPX takes a while: off the event loop (engine ticks)
         try:
             route = await asyncio.to_thread(Route.from_gpx, text)

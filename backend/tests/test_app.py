@@ -795,3 +795,34 @@ def test_a_gpx_without_a_name_is_ridden_under_its_file_name(client):
     start = {"mode": "gpx", "route_id": rid, "reverse": True}
     r = c.post("/api/session/start", json=start).json()
     assert r["name"] == "Col du Test (reverse)"
+
+
+@pytest.mark.parametrize(
+    "encoding,declared",
+    [
+        ("utf-8", "utf-8"),
+        ("utf-8-sig", None),
+        ("latin-1", "ISO-8859-1"),
+        ("latin-1", None),
+        ("latin-1", "utf-8"),  # wrongly declared
+        ("utf-16", "utf-16"),
+        ("utf-16-le", "utf-16"),
+    ],
+)
+def test_imported_files_keep_their_accents(client, encoding, declared):
+    """KNOWN_ISSUES #52: everything was read as UTF-8."""
+    from tests.test_gpx_workouts import make_gpx
+
+    declaration = f'<?xml version="1.0" encoding="{declared}"?>' if declared else ""
+
+    def body(text: str, name: str) -> bytes:
+        text = re.sub(r"<\?xml.*?\?>", "", text).strip()
+        text = re.sub(r"<name>.*?</name>", f"<name>{name}</name>", text, count=1)
+        return (declaration + text).encode(encoding)
+
+    gpx, zwo = body(make_gpx(), "Montée"), body(ZWO, "Séance")
+    r = client.post("/api/routes/import", files={"file": ("r.gpx", gpx)})
+    assert r.status_code == 200 and r.json()["name"] == "Montée"
+    assert client.get(f"/api/routes/{r.json()['id']}").json()["name"] == "Montée"
+    r = client.post("/api/workouts/import", files={"file": ("w.zwo", zwo)})
+    assert r.status_code == 200 and r.json()["name"] == "Séance"
