@@ -11,6 +11,8 @@ export interface RideHeader {
   mode: 'erg' | 'gpx'
   name: string
   started_at: string
+  /** local time of the rider (rides stored by an older version have none) */
+  utc_offset_s?: number
   workout_name: string | null
   start: StartRequest
   sensors: UsedSensor[]

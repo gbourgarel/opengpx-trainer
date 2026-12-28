@@ -446,7 +446,7 @@ export const api = {
   workouts: () => req<Workout[]>('GET', '/api/workouts'),
   importWorkout: (f: File) => upload<Workout>('/api/workouts/import', f),
   deleteWorkout: (id: number) => req('DELETE', `/api/workouts/${id}`),
-  planned: () => req<PlannedWorkout[]>('GET', '/api/intervals/planned'),
+  planned: () => req<PlannedWorkout[]>('GET', `/api/intervals/planned?today=${localDate(new Date())}`),
   importPlanned: (id: number) => req<Workout>('POST', `/api/intervals/import/${id}`),
 
   routes: () => req<RouteSummary[]>('GET', '/api/routes'),
@@ -489,6 +489,9 @@ export const api = {
   renameRide: (id: number, name: string) => req<{ ok: boolean; name: string }>('PATCH', `/api/rides/${id}`, { name }),
   uploadRide: (id: number) => req<{ intervals_activity_id: string; already?: boolean }>('POST', `/api/rides/${id}/upload`),
 }
+
+/** The date here, YYYY-MM-DD (`toISOString` gives the one in UTC). */
+export const localDate = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 
 export const fmtTime = (s: number | undefined | null) => {
   if (s == null || !isFinite(s)) return '--:--'

@@ -379,8 +379,13 @@ class Recorder:
         }
 
     def write_fit(
-        self, path: Path, athlete: Athlete | None = None, workout_name: str | None = None
+        self,
+        path: Path,
+        athlete: Athlete | None = None,
+        workout_name: str | None = None,
+        utc_offset_s: int | None = None,
     ) -> Path:
+        """``utc_offset_s``: the rider's local time (None: this machine's)."""
         if not self.samples:
             raise ValueError("Nothing recorded")
         athlete = athlete or Athlete()
@@ -562,7 +567,7 @@ class Recorder:
         b.add(ses)
 
         # local time of the ride (analysis tools show the time of day from it)
-        local = _fit_local_timestamp(last.timestamp_s)
+        local = _fit_local_timestamp(last.timestamp_s, utc_offset_s)
         tc = TimestampCorrelationMessage()
         tc.timestamp = ms(last.timestamp_s)
         tc.system_timestamp = ms(last.timestamp_s)
@@ -760,10 +765,13 @@ def _workout_messages(laps: list[list[Sample]], name: str | None) -> list:
     return out
 
 
-def _fit_local_timestamp(unix_s: float) -> int:
-    """FIT local timestamp: seconds since the FIT epoch, in this machine's local time."""
-    offset = datetime.fromtimestamp(unix_s).astimezone().utcoffset() or timedelta(0)
-    return int(unix_s + offset.total_seconds()) - FIT_EPOCH_S
+def _fit_local_timestamp(unix_s: float, utc_offset_s: int | None = None) -> int:
+    """FIT local timestamp: seconds since the FIT epoch, in local time (offset not given: this
+    machine's)."""
+    if utc_offset_s is None:
+        offset = datetime.fromtimestamp(unix_s).astimezone().utcoffset() or timedelta(0)
+        utc_offset_s = int(offset.total_seconds())
+    return int(unix_s + utc_offset_s) - FIT_EPOCH_S
 
 
 def ride_start_s(first: Sample) -> float:

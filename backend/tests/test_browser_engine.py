@@ -1,13 +1,18 @@
 """Server started with --browser-engine: the ride runs in the page, the server only stores."""
 
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from fit_tool.fit_file import FitFile
+from fit_tool.profile.messages.activity_message import ActivityMessage
 from starlette.websockets import WebSocketDisconnect
 
 from opengpx_trainer.app import create_app
+from opengpx_trainer.recording import FIT_EPOCH_S
 from opengpx_trainer.storage import Storage
+from opengpx_trainer.workouts.intervals_icu import IntervalsIcuClient
 
 GPX = Path(__file__).resolve().parents[2] / "samples" / "sample_climb.gpx"
 
@@ -100,3 +105,33 @@ def test_a_posted_ride_is_stored_once(client):
 def test_an_invalid_ride_is_refused(client, changes):
     assert client.post("/api/rides", json=ride(**changes)).status_code == 422
     assert client.get("/api/rides").json() == []
+
+
+@pytest.mark.parametrize("offset", [None, -5 * 3600, 19800])
+def test_the_fit_has_the_local_time_of_the_rider(client, offset):
+    """KNOWN_ISSUES #56: it had the server's."""
+    r = client.post("/api/rides", json=ride(utc_offset_s=offset)).json()
+    path = Path(client.get("/api/rides").json()[0]["fit_path"])
+    assert r["ride_id"] and path.exists()
+    (activity,) = [
+        m.message
+        for m in FitFile.from_file(str(path)).records
+        if isinstance(m.message, ActivityMessage)
+    ]
+    end = 1.8e9 + 59
+    if offset is None:  # an older page: the server's local time
+        offset = datetime.fromtimestamp(end).astimezone().utcoffset().total_seconds()
+    assert activity.local_timestamp + FIT_EPOCH_S == end + offset
+
+
+def test_planned_workouts_are_those_of_the_user_s_date(client, monkeypatch):
+    asked = []
+
+    async def planned(self, oldest, newest):
+        asked.append((str(oldest), str(newest)))
+        return []
+
+    monkeypatch.setattr(IntervalsIcuClient, "planned_workouts", planned)
+    client.put("/api/profile", json={"intervals_api_key": "k", "intervals_athlete_id": "i1"})
+    assert client.get("/api/intervals/planned?today=2026-12-31").status_code == 200
+    assert asked == [("2026-12-30", "2027-01-07")]

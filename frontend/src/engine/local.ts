@@ -81,12 +81,14 @@ export class LocalEngine {
 
   // -- saving --
   private header(s: RideSession, finished: boolean): RideHeader {
+    const started = s.startedAt ?? new Date()
     return {
       session_id: s.id,
       user_id: this.user?.id ?? null,
       mode: s.mode,
       name: s.name,
-      started_at: (s.startedAt ?? new Date()).toISOString(),
+      started_at: started.toISOString(),
+      utc_offset_s: -60 * started.getTimezoneOffset(),
       workout_name: s.workout?.name ?? null,
       start: s.startRequest,
       sensors: s.recorder.sensors,

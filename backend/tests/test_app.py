@@ -542,7 +542,7 @@ def test_ride_is_saved_without_holding_the_session_lock(client, monkeypatch):
     real_write = Recorder.write_fit
     lock_free = []
 
-    def slow_write(self, path, athlete=None, workout_name=None):
+    def slow_write(self, path, athlete=None, workout_name=None, utc_offset_s=None):
         def probe():
             got = client.st.session_lock.acquire(timeout=1)
             lock_free.append(got)

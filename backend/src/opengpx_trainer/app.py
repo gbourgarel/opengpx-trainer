@@ -295,6 +295,7 @@ class AppState:
         ride_key: str,
         workout_name: str | None = None,
         start: dict | None = None,
+        utc_offset_s: int | None = None,
     ) -> dict:
         fname = f"{started:%Y%m%d-%H%M%S}-{mode}-{ride_key[:6]}.fit"
         athlete = Athlete(
@@ -303,7 +304,7 @@ class AppState:
             max_hr_bpm=p.max_hr_bpm,
             threshold_hr_bpm=p.threshold_hr_bpm,
         )
-        path = rec.write_fit(storage.rides_dir / fname, athlete, workout_name or name)
+        path = rec.write_fit(storage.rides_dir / fname, athlete, workout_name or name, utc_offset_s)
         summary = rec.summary()
         rid = storage.add_ride(
             started.isoformat(timespec="seconds"), mode, name, summary, str(path), ride_key, start
@@ -409,6 +410,8 @@ class RideBody(BaseModel):
     mode: Literal["erg", "gpx"]
     name: str = Field(max_length=300)
     started_at: dt.datetime
+    # the rider's local time: the server may be in another time zone
+    utc_offset_s: int | None = Field(None, ge=-14 * 3600, le=14 * 3600)
     workout_name: str | None = Field(None, max_length=300)
     start: StartBody
     samples: list[Sample] = Field(min_length=1, max_length=MAX_RIDE_SAMPLES)
@@ -870,9 +873,12 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             raise HTTPException(400, str(e)) from e
 
     @app.get("/api/intervals/planned")
-    async def intervals_planned(request: Request, days_back: int = 1, days_ahead: int = 7):
+    async def intervals_planned(
+        request: Request, days_back: int = 1, days_ahead: int = 7, today: dt.date | None = None
+    ):
+        """``today``: the user's date (the server may be in another time zone)."""
         c = intervals_client(request)
-        today = dt.date.today()
+        today = today or dt.date.today()
         try:
             return await c.planned_workouts(
                 today - dt.timedelta(days=days_back), today + dt.timedelta(days=days_ahead)
@@ -1162,6 +1168,7 @@ def create_app(storage: Storage | None = None) -> FastAPI:
                 body.session_id,
                 body.workout_name,
                 body.start.model_dump(exclude_unset=True),
+                body.utc_offset_s,
             )
 
     @app.get("/api/rides/again")
