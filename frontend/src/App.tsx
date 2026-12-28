@@ -137,13 +137,17 @@ export default function App() {
   // ends the session), then "How was it?"; a failure stays on screen until closed
   const [ending, setEnding] = useState<{ save: boolean; error?: string } | null>(null)
   useEscape(ending?.error != null ? () => setEnding(null) : null)
+  // the telemetry still carries a ride just stopped here until its next message
+  const [stoppedId, setStoppedId] = useState<string | null>(null)
   const stopRide = (save: boolean) => {
+    const id = tel.session_id
     const name = tel.name // the telemetry forgets it once the session has ended
     setEnding({ save })
     api
       .stop(save)
       .then((r) => {
         setEnding(null)
+        setStoppedId(id ?? null)
         setActive(null)
         if (r.saved) offerUpload(r.saved.ride_id, name)
       })
@@ -181,7 +185,7 @@ export default function App() {
   const [restoreError, setRestoreError] = useState<{ sessionId: string; message: string } | null>(null)
   const [restoreTry, setRestoreTry] = useState(0)
   useEffect(() => {
-    if (!sessionId || !mode || active?.sessionId === sessionId) return
+    if (!sessionId || !mode || active?.sessionId === sessionId || sessionId === stoppedId) return
     let cancelled = false
     // the session's own copy of the workout (as edited during the ride, and still there if
     // the library's copy is gone); GPX: the route, plus the workout in mixed mode
@@ -205,7 +209,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [sessionId, mode, workoutId, routeId, routeReversed, freeRide, active?.sessionId, restoreTry])
+  }, [sessionId, mode, workoutId, routeId, routeReversed, freeRide, active?.sessionId, stoppedId, restoreTry])
 
   // The rider skipped / extended a step (here or on another device): reload the session's
   // copy of the workout so the profile, the total time and the step list follow.
