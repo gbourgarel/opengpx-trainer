@@ -63,7 +63,11 @@ export function parseCyclingPower(d: DataView): CyclingPower | null {
   return out
 }
 
-/** Cadence from cumulative crank revolutions; 0 after 3 s without a new crank event. */
+/** half the wrap (64 s) of the crank event time */
+const MAX_CRANK_GAP_S = 32
+
+/** Cadence from cumulative crank revolutions; 0 after 3 s without a new crank event. After a
+ * stop longer than the event time can tell, the first event only sets the new reference. */
 export class CrankCadence {
   private last: [number, number] | null = null
   private changedAt = 0
@@ -78,7 +82,7 @@ export class CrankCadence {
     const dRevs = (revs - this.last[0]) & 0xffff
     const dT = (time - this.last[1]) & 0xffff
     if (dRevs && dT) {
-      this.cadence = (dRevs / (dT / 1024)) * 60
+      if (now - this.changedAt <= MAX_CRANK_GAP_S) this.cadence = (dRevs / (dT / 1024)) * 60
       this.last = [revs, time]
       this.changedAt = now
     } else if (this.stalled(now)) this.cadence = 0

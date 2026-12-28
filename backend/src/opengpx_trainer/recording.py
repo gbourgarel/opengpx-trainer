@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import logging
 from collections import deque
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -264,6 +264,24 @@ def _hrv_message(rr_s: list[float]) -> HrvMessage:
     return m
 
 
+def _fit_value(v: float | None, highest: int) -> float | None:
+    """A measured value as FIT can hold it: 0 when negative, none when absurd."""
+    if v is None or not v <= highest:  # NaN too
+        return None
+    return max(v, 0.0)
+
+
+def _storable(s: Sample) -> Sample:
+    """The sample without values its FIT field cannot hold: a single one (a sensor glitch)
+    would make the whole file fail, and the ride be lost."""
+    power = _fit_value(s.power_w, 0xFFFE)
+    cadence = _fit_value(s.cadence_rpm, 0xFE)
+    heart_rate = _fit_value(s.heart_rate_bpm, 0xFE)
+    if (power, cadence, heart_rate) == (s.power_w, s.cadence_rpm, s.heart_rate_bpm):
+        return s
+    return replace(s, power_w=power, cadence_rpm=cadence, heart_rate_bpm=heart_rate)
+
+
 def split_laps(samples: list[Sample]) -> list[list[Sample]]:
     """One lap per workout step: consecutive samples sharing a step index.
 
@@ -312,6 +330,7 @@ class Recorder:
         self.sensors.append(UsedSensor(role, transport, device_number, name, identity, timestamp_s))
 
     def add(self, s: Sample) -> None:
+        s = _storable(s)
         sec = int(s.timestamp_s)
         if sec == self._last_second and self.samples:
             prev_rr = self.samples[-1].rr_s
@@ -327,7 +346,7 @@ class Recorder:
         cls, samples: list[Sample], sensors: list[UsedSensor] | None = None
     ) -> Recorder:
         r = cls()
-        r.samples = list(samples)
+        r.samples = [_storable(s) for s in samples]
         r.sensors = list(sensors or [])
         r._last_second = int(samples[-1].timestamp_s) if samples else None
         return r

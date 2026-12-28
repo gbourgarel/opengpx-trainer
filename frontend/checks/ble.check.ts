@@ -23,6 +23,15 @@ export const checks = {
     assert.equal(c.update(0, 0, 4), 0)
     assert.ok(c.stalled(4))
   },
+  'cadence after a stop longer than the event time can tell': () => {
+    const c = new CrankCadence()
+    c.update(100, 1000, 0)
+    c.update(101, 1683, 0.7)
+    c.update(101, 1683, 5)
+    const t = 1683 + Math.floor(64.1 * 1024)
+    assert.equal(c.update(102, t & 0xffff, 64.8), 0) // read as 0.1 s: 602 rpm
+    assert.equal(Math.round(c.update(103, (t + 683) & 0xffff, 65.5)!), 90)
+  },
   'indoor bike data: speed, cadence, power, truncated frame': () => {
     const d = [0x44, 0x00, 0xb8, 0x0b, 0xb4, 0x00, 0xc8, 0x00]
     assert.deepEqual(parseIndoorBike(view(...d)), { cadence: 90, powerW: 200, heartRate: null })
