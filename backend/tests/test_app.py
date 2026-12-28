@@ -728,14 +728,16 @@ def _ride_and_save(c, body: dict) -> None:
     """Start a ride with ``body``, record a minute, save it."""
     import datetime as dt
 
+    from opengpx_trainer.recording import Recorder
     from tests.test_checkpoint import samples
 
     assert c.post("/api/session/start", json=body).status_code == 200
     s = c.st.session
     with c.st.session_lock:
         s.started_at = dt.datetime.now(dt.UTC)
-        for smp in samples(60):
-            s.recorder.add(smp)
+        # only these, and the ride over: a real tick of the engine must not add its own
+        s.recorder = Recorder.from_samples(samples(60))
+        s.finish()
     assert c.post("/api/session/stop").json()["saved"] is not None
 
 
