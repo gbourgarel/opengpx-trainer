@@ -101,6 +101,8 @@ export default function App() {
   const [sensorSheet, setSensorSheet] = useState(false)
   const hub = tel.hub
   const dev = tel.devices
+  // sensors the rider does not have ("None" in Profile → Devices): not shown
+  const unused = (['power_meter', 'heart_rate'] as const).filter((r) => hub === 'devices' && !browserEngine() && profile?.[`${r}_transport`] === 'none')
   // keep the screen on during a ride, whatever the tab shown
   const riding = ['ready', 'running', 'paused'].includes(tel.state)
   const wake = useWakeLock(riding)
@@ -282,9 +284,8 @@ export default function App() {
           {hub ? (
             <>
               <Dot status={dev?.trainer} label="Trainer" />
-              {/* a sensor the rider does not have ("None" in Profile → Devices): no dot */}
-              {(hub !== 'devices' || browserEngine() || profile?.power_meter_transport !== 'none') && <Dot status={dev?.power_meter} label="Power" />}
-              {(hub !== 'devices' || browserEngine() || profile?.heart_rate_transport !== 'none') && <Dot status={dev?.heart_rate} label="HR" />}
+              {!unused.includes('power_meter') && <Dot status={dev?.power_meter} label="Power" />}
+              {!unused.includes('heart_rate') && <Dot status={dev?.heart_rate} label="HR" />}
               <span className="muted">{hub === 'simulator' ? 'simulator' : 'sensors'}</span>
               {browserEngine() && hub === 'devices' && <button onClick={() => setPairing(true)}>Sensors…</button>}
               <button
@@ -355,7 +356,7 @@ export default function App() {
           ) : (
             <SimulatorPanel key={tel.hub ?? ''} initial={tel.sim} />
           ))}
-        {phone && !riding && (tab === 'ride' || tab === 'workouts' || tab === 'routes') && <SensorBar hub={hub} devices={dev} onOpen={() => setSensorSheet(true)} />}
+        {phone && !riding && (tab === 'ride' || tab === 'workouts' || tab === 'routes') && <SensorBar hub={hub} devices={dev} unused={unused} onOpen={() => setSensorSheet(true)} />}
         {phone && (tab === 'workouts' || tab === 'routes') && (
           <div className="seg library-switch">
             <button className={tab === 'workouts' ? 'on' : ''} onClick={() => goTab('workouts')}>
@@ -371,6 +372,7 @@ export default function App() {
             <PhoneSensors
               hub={hub}
               devices={dev}
+              unused={unused}
               simulatorOffered={!!tel.simulator_offered}
               connecting={connecting}
               riding={riding}

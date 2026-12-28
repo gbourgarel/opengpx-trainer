@@ -32,14 +32,17 @@ const ROLES: [Role, string][] = [
   ['heart_rate', 'HR'],
 ]
 
+/** `unused`: the sensors the rider does not have ("None" in Profile → Devices), not shown */
+const shown = (unused: Role[]) => ROLES.filter(([role]) => !unused.includes(role))
+
 type Devices = Partial<Record<Role, DeviceStatus>>
 
-export function SensorBar({ hub, devices, onOpen }: { hub: string | null | undefined; devices?: Devices; onOpen: () => void }) {
+export function SensorBar({ hub, devices, unused, onOpen }: { hub: string | null | undefined; devices?: Devices; unused: Role[]; onOpen: () => void }) {
   return (
     <button className={`sensor-bar ${hub ? '' : 'primary'}`} onClick={onOpen}>
       {hub ? (
         <>
-          {ROLES.map(([role, label]) => (
+          {shown(unused).map(([role, label]) => (
             <span key={role} className={`dev ${devices?.[role]?.connected ? 'on' : ''}`}>
               <i />
               {label}
@@ -57,6 +60,7 @@ export function SensorBar({ hub, devices, onOpen }: { hub: string | null | undef
 export function PhoneSensors({
   hub,
   devices,
+  unused,
   simulatorOffered,
   connecting,
   riding,
@@ -67,6 +71,7 @@ export function PhoneSensors({
 }: {
   hub: string | null | undefined
   devices?: Devices
+  unused: Role[]
   simulatorOffered: boolean
   connecting: boolean
   riding: boolean
@@ -102,7 +107,7 @@ export function PhoneSensors({
               <PairSensors devices={devices} />
             </>
           ) : (
-            ROLES.map(([role, label]) => {
+            shown(unused).map(([role, label]) => {
               const d = devices?.[role]
               return (
                 <div key={role} className="sensor-line">
