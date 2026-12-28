@@ -445,7 +445,10 @@ export const api = {
 
   workouts: () => req<Workout[]>('GET', '/api/workouts'),
   importWorkout: (f: File) => upload<Workout>('/api/workouts/import', f),
-  deleteWorkout: (id: number) => req('DELETE', `/api/workouts/${id}`),
+  deleteWorkout: async (id: number) => {
+    engine?.checkUnused('workout', id)
+    return req('DELETE', `/api/workouts/${id}`)
+  },
   planned: () => req<PlannedWorkout[]>('GET', `/api/intervals/planned?today=${localDate(new Date())}`),
   importPlanned: (id: number) => req<Workout>('POST', `/api/intervals/import/${id}`),
 
@@ -453,7 +456,10 @@ export const api = {
   route: (id: number, reverse = false) => 
     local((e) => e.route(id, reverse), () => req<RouteDetail>('GET', `/api/routes/${id}${reverse ? '?reverse=true' : ''}`)),
   importRoute: (f: File) => upload<RouteSummary>('/api/routes/import', f),
-  deleteRoute: (id: number) => req('DELETE', `/api/routes/${id}`),
+  deleteRoute: async (id: number) => {
+    engine?.checkUnused('route', id)
+    return req('DELETE', `/api/routes/${id}`)
+  },
 
   start: (body: StartRequest) =>
     local((e) => e.start(body), () => req<{ ok: boolean; name: string; session_id: string }>('POST', '/api/session/start', body)),

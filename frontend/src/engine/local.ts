@@ -258,6 +258,12 @@ export class LocalEngine {
     return { ok: true, name: s.name, session_id: s.id }
   }
 
+  /** Refuse to delete what the ride in progress uses (in server mode, the server does). */
+  checkUnused(kind: 'workout' | 'route', id: number) {
+    const used = this.session?.startRequest[`${kind}_id`]
+    if (used === id) throw new Error(`This ${kind} is used by the ride in progress`)
+  }
+
   private current(): RideSession {
     if (!this.session) throw new Error('No session')
     return this.session
