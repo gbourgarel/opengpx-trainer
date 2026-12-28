@@ -826,3 +826,18 @@ def test_imported_files_keep_their_accents(client, encoding, declared):
     assert client.get(f"/api/routes/{r.json()['id']}").json()["name"] == "Montée"
     r = client.post("/api/workouts/import", files={"file": ("w.zwo", zwo)})
     assert r.status_code == 200 and r.json()["name"] == "Séance"
+
+
+def test_changing_devices_leaves_a_ready_ride_its_sensors(client, monkeypatch):
+    """KNOWN_ISSUES #53: it reconnected; on failure the ride was left without a hub."""
+    start_erg(client)
+    st = client.st
+    assert st.session.state == "ready"
+    monkeypatch.setattr(st, "hub_kind", "devices")
+    connected = []
+    monkeypatch.setattr(st, "connect", connected.append)
+    r = client.put("/api/profile", json={"power_meter_device_number": 1234}).json()
+    assert "after the ride" in r["devices_note"] and connected == []
+    client.post("/api/session/stop?save=false")
+    client.put("/api/profile", json={"power_meter_device_number": 1235})
+    assert connected == ["devices"]

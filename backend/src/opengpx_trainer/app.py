@@ -720,8 +720,9 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             st.profile = p
         library(request).save_profile(p)
         out = p.to_dict(redact_secrets=True)
-        # apply the new device choice right away when connected and no ride is in progress
-        riding = st.session is not None and st.session.state in ("running", "paused")
+        # apply the new device choice right away when connected and no ride is in progress; one
+        # ready to start counts: a failed reconnection would leave it without sensors, hidden
+        riding = st.session is not None and st.session.state != "finished"
         if devices_changed and st.hub_kind == "devices":
             if riding:
                 out["devices_note"] = "Devices saved; reconnect after the ride to apply."
