@@ -29,6 +29,18 @@
   min-height: 0;
 }
 
+@media not all and (min-width: 1000px) and (min-height: 680px) {
+  /* below the size where the ride fits the window (index.css) the page scrolls: nothing gives
+     these two a height to fill, they would shrink to nothing */
+  .cockpit .map-card {
+    flex: none;
+    height: 340px;
+  }
+  .ck-dial-card {
+    flex: 1 0 auto;
+  }
+}
+
 /* session (workout) card */
 .ck-session {
   flex: none;
