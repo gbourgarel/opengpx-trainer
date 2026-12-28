@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .envvars import env
 from .profile import Profile, ProfileError
-from .secretbox import SecretBox
+from .secretbox import PREFIX, SecretBox
 
 log = logging.getLogger(__name__)
 
@@ -206,6 +206,22 @@ class Storage:
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (self._profile_key, json.dumps(data)),
         )
+
+    def encrypt_api_keys(self) -> None:
+        """Encrypt the intervals.icu keys still stored in clear (all users)."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT key, value FROM settings WHERE key='profile' OR key LIKE 'profile:%'"
+            ).fetchall()
+            for r in rows:
+                data = json.loads(r["value"])
+                api_key = data.get("intervals_api_key")
+                if api_key and not api_key.startswith(PREFIX):
+                    data["intervals_api_key"] = self.secrets.encrypt(api_key)
+                    self._db.execute(
+                        "UPDATE settings SET value=? WHERE key=?", (json.dumps(data), r["key"])
+                    )
+            self._db.commit()
 
     # -- workouts -----------------------------------------------------------------------
     def add_workout(self, data: dict) -> int:

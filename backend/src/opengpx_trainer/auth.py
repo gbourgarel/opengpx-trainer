@@ -83,6 +83,7 @@ class Accounts:
         self.storage = storage
         os.chmod(storage.data_dir, 0o700)  # health data: not for the machine's other users
         storage.secrets.create()
+        storage.encrypt_api_keys()  # those saved before there was a key
         self.failures = FailedLogins()
         # compared against for an unknown name: the answer takes as long
         self._nobody = hash_password(secrets.token_urlsafe())

@@ -2,7 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from opengpx_trainer.app import create_app
-from opengpx_trainer.auth import COOKIE, AuthError
+from opengpx_trainer.auth import COOKIE, Accounts, AuthError
+from opengpx_trainer.profile import Profile
 from opengpx_trainer.storage import Storage
 
 PASSWORD = "correct horse"
@@ -96,3 +97,14 @@ def test_without_accounts_there_is_no_sign_in(tmp_path):
         assert config["accounts"] is False and config["user"] is None
         assert c.post("/api/auth/login", json={}).status_code in (404, 405)
         assert not (tmp_path / "secret.key").exists()
+
+
+def test_enabling_accounts_encrypts_the_key_already_stored(tmp_path):
+    """KNOWN_ISSUES #55: it stayed in clear until the profile was saved again."""
+    storage = Storage(tmp_path)
+    storage.save_profile(Profile(ftp_w=300, intervals_api_key="s3cret"))
+    for _ in range(2):  # again at each start: left as it is
+        Accounts(storage)
+        assert "s3cret" not in storage._query_one("SELECT value FROM settings")["value"]
+        p = storage.load_profile()
+        assert (p.ftp_w, p.intervals_api_key) == (300, "s3cret")
