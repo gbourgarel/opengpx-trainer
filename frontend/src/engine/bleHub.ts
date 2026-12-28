@@ -8,7 +8,7 @@
 // `poll`, called at every engine tick.
 import { CHAR, CrankCadence, decodeText, type DeviceStrings, parseBattery, parseControlResponse, parseCyclingPower, parseDeviceInformation, parseHeartRate, parseIndoorBike, parsePowerRange, type PowerRange, REQUEST_CONTROL, SERVICE, simulationCommand, START, targetPowerCommand } from './bleProtocol'
 import { clip } from './num'
-import { monotonic, type Role, ROLES, SensorHub } from './hub'
+import { monotonic, newIdentity, type Role, ROLES, SensorHub } from './hub'
 
 const RECONNECT_DELAY_S = 3
 const CONNECT_TIMEOUT_S = 20
@@ -62,9 +62,8 @@ export class BleHub extends SensorHub {
       device.addEventListener('gattserverdisconnected', () => this.down(l))
     }
     link.roles.add(role)
-    this.devices[role].wanted = device.name ?? device.id
-    this.devices[role].name = device.name ?? null
-    this.devices[role].transport = 'ble'
+    // bleId now, not at the first notification: it would reset the identity read meanwhile
+    Object.assign(this.devices[role], { wanted: device.name ?? device.id, name: device.name ?? null, transport: 'ble', bleId: device.id, identity: newIdentity() })
     link.device.gatt?.disconnect() // already up for another role: subscribe again with both
     link.state = 'idle'
     link.at = 0

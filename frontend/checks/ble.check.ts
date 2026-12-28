@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { BleHub } from '../src/engine/bleHub'
 import { CrankCadence, parseControlResponse, parseCyclingPower, parseDeviceInformation, parseHeartRate, parseIndoorBike, parsePowerRange, simulationCommand, targetPowerCommand } from '../src/engine/bleProtocol'
 
 const view = (...bytes: number[]) => new DataView(new Uint8Array(bytes).buffer)
@@ -42,6 +43,22 @@ export const checks = {
     assert.deepEqual([...simulationCommand(-0.05)], [0x11, 0, 0, 0x0c, 0xfe, 40, 51]) // as the backend's
     assert.deepEqual(parseControlResponse(view(0x80, 5, 3)), { op: 5, result: 'invalid parameter' })
     assert.deepEqual(parsePowerRange(view(0, 0, 0xd0, 7, 1, 0)), { min: 0, max: 2000 })
+  },
+  'the identity read before the first notification is kept': async () => {
+    const device = { id: 'x1', name: 'Pedals', addEventListener: () => undefined }
+    Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => device }, configurable: true })
+    class Hub extends BleHub {
+      notified = () => this.seen('power_meter', { transport: 'ble', bleId: 'x1', name: 'Pedals' })
+    }
+    const hub = new Hub()
+    await hub.pair('power_meter')
+    hub.devices.power_meter.identity.battery_level = 10
+    hub.notified()
+    assert.equal(hub.devices.power_meter.identity.battery_level, 10)
+    hub.unpair('power_meter')
+    device.id = 'x2'
+    await hub.pair('power_meter')
+    assert.equal(hub.devices.power_meter.identity.battery_level, null) // another sensor
   },
   'device information in FIT terms': () => {
     const a = parseDeviceInformation({ manufacturer: 'Polar Electro Oy', model: 'H10', firmware: '3.1.1', hardware: '00760690.03' })
