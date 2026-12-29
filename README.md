@@ -369,7 +369,7 @@ directory.
   the ride (ANT+ device type 17 / 11 / 120, device number, and what the sensor broadcasts
   about itself: manufacturer, model, serial number, hardware / software version, battery from
   the ANT+ common pages 80-82 and the heart-rate pages 2 / 3 / 7; over Bluetooth the
-  advertised name, the Device Information service (manufacturer, model, numeric serial
+  Bluetooth device type 7 / 2 / 1, the advertised name, the Device Information service (manufacturer, model, numeric serial
   number, firmware version) and the Battery Level, in %). Simulated sensors are not declared.
 * The workout **as ridden** embedded in the activity (`workout` + one `workout_step` per
   workout lap: ridden duration, so skips / extensions are reflected; power target = range of

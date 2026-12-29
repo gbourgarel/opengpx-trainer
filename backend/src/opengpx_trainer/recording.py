@@ -54,6 +54,8 @@ log = logging.getLogger(__name__)
 APP_NAME = "OpenGPX Trainer"
 # ANT+ device type of each role (FIT antplus_device_type)
 ANTPLUS_DEVICE_TYPE = {"trainer": 17, "power_meter": 11, "heart_rate": 120}
+# Bluetooth LE device type of each role (FIT ble_device_type, same field as the ANT+ one)
+BLE_DEVICE_TYPE = {"trainer": 7, "power_meter": 2, "heart_rate": 1}
 
 
 def app_version() -> float | None:
@@ -118,6 +120,7 @@ def device_info_messages(sensors: list[UsedSensor], timestamp_s: float) -> list[
                 m.ant_device_number = u.device_number
         else:
             m.source_type = SourceType.BLUETOOTH_LOW_ENERGY
+            m.device_type = BLE_DEVICE_TYPE[u.role]
         i = u.identity
         if product_name := u.name or i.product_name:
             m.product_name = product_name[:20]

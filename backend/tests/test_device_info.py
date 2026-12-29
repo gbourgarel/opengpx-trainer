@@ -89,6 +89,19 @@ def test_fit_declares_the_app_and_each_sensor(tmp_path):
     assert hr.timestamp == (t0 + 5) * 1000
 
 
+def test_fit_tells_the_role_of_each_bluetooth_sensor(tmp_path):
+    t0 = 1_795_000_000.0
+    rec = Recorder()
+    # one trainer used for both roles: only the type tells its two device_info apart
+    rec.sensor_seen("trainer", "ble", None, "KICKR CORE", SensorIdentity(), t0)
+    rec.sensor_seen("power_meter", "ble", None, "KICKR CORE", SensorIdentity(), t0)
+    rec.sensor_seen("heart_rate", "ble", None, "Polar Sense", SensorIdentity(), t0)
+    _ride(rec, t0)
+    msgs = [r.message for r in FitFile.from_file(str(rec.write_fit(tmp_path / "r.fit"))).records]
+    infos = [m for m in msgs if isinstance(m, DeviceInfoMessage)][1:]
+    assert [m.ble_device_type for m in infos] == [7, 2, 1]  # bike_trainer, bike_power, heart_rate
+
+
 def test_snapshot_keeps_the_sensors_apart_from_the_live_ride():
     rec = Recorder()
     ident = SensorIdentity(manufacturer=89)
