@@ -44,7 +44,7 @@ step 1). Otherwise the next step does not work.
 In the new window, paste this line (the same on Mac and Windows) and press **Enter**:
 
 ```
-uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.2/opengpx_trainer-1.0.2-py3-none-any.whl
+uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.1.0/opengpx_trainer-1.1.0-py3-none-any.whl
 ```
 
 It takes a minute. It is done when you see `Installed 1 executable: opengpx-trainer`.
@@ -101,10 +101,10 @@ Your rides, routes, workouts and settings are kept: they are stored apart from t
 
 1. **Stop the app**: in the terminal window where it runs, press **Ctrl + C** (also on a Mac).
 2. In that window (or a new terminal), paste the install line of the new version and press
-   **Enter**. For version 1.0.2:
+   **Enter**. For version 1.1.0:
 
    ```
-   uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.0.2/opengpx_trainer-1.0.2-py3-none-any.whl
+   uv tool install https://github.com/gbourgarel/opengpx-trainer/releases/download/v1.1.0/opengpx_trainer-1.1.0-py3-none-any.whl
    ```
 
    It is done when you see `Installed 1 executable: opengpx-trainer`.
