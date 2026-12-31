@@ -119,8 +119,10 @@ run [Zadig](https://zadig.akeo.ie/), pick the stick (*ANT USBStick2* or *ANT USB
 install *WinUSB*. Garmin Express then no longer sees the stick.
 
 A release is made by pushing a tag: `git tag v1.1.0 && git push origin v1.1.0` (after bumping
-`version` in `backend/pyproject.toml` and the wheel links in this README and in `docs/`). The
-`release` workflow builds the UI and the wheel and attaches it to a GitHub release. By hand:
+`version` in `backend/pyproject.toml` and the wheel links in this README and in `docs/`, and
+turning "Unreleased" into `## <version> (<date>)` in [CHANGELOG.md](CHANGELOG.md)). The
+`release` workflow builds the UI and the wheel and attaches it to a GitHub release, with that
+section of the changelog as its notes; it stops if there is none. By hand:
 `cd frontend && npm run build`, then `cd backend && uv build --wheel` (the wheel lands in
 `backend/dist/`).
 
