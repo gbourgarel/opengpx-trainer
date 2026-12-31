@@ -203,13 +203,34 @@ class Route:
             "max_altitude_m": round(float(self.ele.max()), 1),
         }
 
-    def geometry(self, max_points: int = 2000) -> dict:
-        """Decimated polyline + elevation profile for the UI."""
+    def geometry(self, max_points: int = 2000, tolerance_m: float = 1.0) -> dict:
+        """Decimated polyline + elevation profile for the UI.
+
+        About ``max_points`` evenly spaced points, plus the ones the bends need: on a long route
+        even spacing alone (75 m for 150 km) cuts hairpins and roundabouts."""
         stride = max(1, len(self.d) // max_points)
         idx = np.unique(np.concatenate([np.arange(0, len(self.d), stride), [len(self.d) - 1]]))
+        idx = self._refine(idx, tolerance_m)
         return {
             "latlon": np.column_stack([self.lat[idx], self.lon[idx]]).round(6).tolist(),
             "profile_distance_m": self.d[idx].round(1).tolist(),
             "altitude_m": self.ele[idx].round(1).tolist(),
             "grade": self.grade[idx].round(4).tolist(),
         }
+
+    def _refine(self, idx: np.ndarray, tolerance_m: float) -> np.ndarray:
+        """Add grid points to ``idx`` (sorted, both ends included) until the polyline, read at
+        any grid distance, is within ``tolerance_m`` of the route: each pass splits the segments
+        too far off at their worst point (Douglas-Peucker). Errors are taken at equal distance
+        along the route, not to the nearest line, as the UI places the rider by distance."""
+        north = np.radians(self.lat) * EARTH_RADIUS_M
+        east_scale = np.cos(np.radians(self.lat)) * EARTH_RADIUS_M
+        while True:
+            dn = north - np.interp(self.d, self.d[idx], north[idx])
+            de = np.radians(self.lon - np.interp(self.d, self.d[idx], self.lon[idx])) * east_scale
+            err = np.hypot(dn, de)
+            worst = np.repeat(np.maximum.reduceat(err, idx[:-1]), np.diff(idx))
+            split = np.flatnonzero((err[:-1] > tolerance_m) & (err[:-1] == worst))
+            if not len(split):
+                return idx
+            idx = np.union1d(idx, split)

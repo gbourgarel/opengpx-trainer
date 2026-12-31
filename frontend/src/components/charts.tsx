@@ -95,9 +95,12 @@ export function ElevationProfile({
   const y = (a: number) => height - 4 - ((a - lo) / span) * (height - 16)
   const segs = useMemo(() => {
     const out = []
-    const stride = Math.max(1, Math.floor(distance.length / 400))
-    for (let i = 0; i < distance.length - 1; i += stride) {
-      const j = Math.min(i + stride, distance.length - 1)
+    // about 400 slices of equal length: the points are not evenly spaced (denser in the bends)
+    const last = distance.length - 1
+    const slice = total / 400
+    for (let i = 0, j; i < last; i = j) {
+      j = i + 1
+      while (j < last && distance[j] - distance[i] < slice) j++
       out.push(
         <polygon
           key={i}
