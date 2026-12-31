@@ -138,7 +138,13 @@ class CrankCadence:
 
     The sensor repeats the same values while the crank is not turning; after ``stall_s``
     without a new crank event the cadence (and the power, see ``stalled``) is 0.
+
+    The event time (1/1024 s) wraps every 64 s: after a longer stop, the time between two
+    events is unknown (64.1 s would read as 0.1 s, hundreds of rpm), so the first event then
+    only sets the new reference.
     """
+
+    MAX_GAP_S = 32.0  # half the wrap: well clear of it, whatever the reception delay
 
     def __init__(self, stall_s: float = 3.0):
         self.stall_s = stall_s
@@ -155,7 +161,8 @@ class CrankCadence:
         d_revs = (revs - self.last[0]) % 65536
         d_t = (event_time - self.last[1]) % 65536
         if d_revs and d_t:
-            self.cadence = d_revs / (d_t / 1024.0) * 60.0
+            if now - self.last_change_at <= self.MAX_GAP_S:
+                self.cadence = d_revs / (d_t / 1024.0) * 60.0
             self.last = (revs, event_time)
             self.last_change_at = now
         elif now - self.last_change_at > self.stall_s:

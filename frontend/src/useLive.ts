@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Telemetry } from './api'
+import { browserEngine, type Telemetry } from './api'
 
-/** Live telemetry over WebSocket with auto-reconnect. */
+/** Live telemetry: from this page's engine, else over WebSocket with auto-reconnect. */
 export function useLive() {
   const [tel, setTel] = useState<Telemetry>({ state: 'disconnected' })
-  const [connected, setConnected] = useState(false)
+  const [connected, setConnected] = useState(() => !!browserEngine()) // the server is not needed to ride
   const recent = useRef<{ at: number; p: number }[]>([])
 
   useEffect(() => {
@@ -12,6 +12,19 @@ export function useLive() {
     let timer: number | undefined
     let closed = false
     let lastMessage = 0
+
+    const receive = (m: Telemetry) => {
+      // 3 s moving average (wall clock) so the target gauge doesn't flicker on every sample
+      const now = performance.now()
+      if (m.power_w != null) recent.current.push({ at: now, p: m.power_w })
+      recent.current = recent.current.filter((x) => now - x.at <= 3000)
+      m.power_avg3_w = recent.current.length
+        ? recent.current.reduce((a, x) => a + x.p, 0) / recent.current.length
+        : null
+      setTel(m)
+    }
+    const engine = browserEngine()
+    if (engine) return engine.subscribe(receive)
 
     const open = () => {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -24,15 +37,7 @@ export function useLive() {
       }
       ws.onmessage = (ev) => {
         lastMessage = performance.now()
-        const m = JSON.parse(ev.data) as Telemetry
-        // 3 s moving average (wall clock) so the target gauge doesn't flicker on every sample
-        const now = performance.now()
-        if (m.power_w != null) recent.current.push({ at: now, p: m.power_w })
-        recent.current = recent.current.filter((x) => now - x.at <= 3000)
-        m.power_avg3_w = recent.current.length
-          ? recent.current.reduce((a, x) => a + x.p, 0) / recent.current.length
-          : null
-        setTel(m)
+        receive(JSON.parse(ev.data) as Telemetry)
       }
     }
     open()

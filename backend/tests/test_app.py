@@ -1,5 +1,6 @@
 """API-level regression tests (code review 2026-10-31)."""
 
+import re
 import time
 from pathlib import Path
 
@@ -541,7 +542,7 @@ def test_ride_is_saved_without_holding_the_session_lock(client, monkeypatch):
     real_write = Recorder.write_fit
     lock_free = []
 
-    def slow_write(self, path, athlete=None, workout_name=None):
+    def slow_write(self, path, athlete=None, workout_name=None, utc_offset_s=None):
         def probe():
             got = client.st.session_lock.acquire(timeout=1)
             lock_free.append(got)
@@ -727,14 +728,16 @@ def _ride_and_save(c, body: dict) -> None:
     """Start a ride with ``body``, record a minute, save it."""
     import datetime as dt
 
+    from opengpx_trainer.recording import Recorder
     from tests.test_checkpoint import samples
 
     assert c.post("/api/session/start", json=body).status_code == 200
     s = c.st.session
     with c.st.session_lock:
         s.started_at = dt.datetime.now(dt.UTC)
-        for smp in samples(60):
-            s.recorder.add(smp)
+        # only these, and the ride over: a real tick of the engine must not add its own
+        s.recorder = Recorder.from_samples(samples(60))
+        s.finish()
     assert c.post("/api/session/stop").json()["saved"] is not None
 
 
@@ -778,3 +781,65 @@ def test_version_is_shown(client):
 
     assert client.get("/api/version").json() == {"version": version()}
     assert version() is not None  # installed (uv sync): the Help tab and --version show it
+
+
+def test_a_gpx_without_a_name_is_ridden_under_its_file_name(client):
+    """KNOWN_ISSUES #50: the ride, its FIT and the history said "Route"."""
+    from tests.test_gpx_workouts import make_gpx
+
+    c = client
+    gpx = re.sub(r"<name>.*?</name>", "", make_gpx())
+    assert "<name>" not in gpx
+    rid = c.post("/api/routes/import", files={"file": ("Col du Test.gpx", gpx)}).json()["id"]
+    assert c.get(f"/api/routes/{rid}").json()["name"] == "Col du Test"
+    assert c.st.parsed_route(rid).name == "Col du Test"
+    assert c.post("/api/devices/connect", json={"kind": "simulator"}).status_code == 200
+    start = {"mode": "gpx", "route_id": rid, "reverse": True}
+    r = c.post("/api/session/start", json=start).json()
+    assert r["name"] == "Col du Test (reverse)"
+
+
+@pytest.mark.parametrize(
+    "encoding,declared",
+    [
+        ("utf-8", "utf-8"),
+        ("utf-8-sig", None),
+        ("latin-1", "ISO-8859-1"),
+        ("latin-1", None),
+        ("latin-1", "utf-8"),  # wrongly declared
+        ("utf-16", "utf-16"),
+        ("utf-16-le", "utf-16"),
+    ],
+)
+def test_imported_files_keep_their_accents(client, encoding, declared):
+    """KNOWN_ISSUES #52: everything was read as UTF-8."""
+    from tests.test_gpx_workouts import make_gpx
+
+    declaration = f'<?xml version="1.0" encoding="{declared}"?>' if declared else ""
+
+    def body(text: str, name: str) -> bytes:
+        text = re.sub(r"<\?xml.*?\?>", "", text).strip()
+        text = re.sub(r"<name>.*?</name>", f"<name>{name}</name>", text, count=1)
+        return (declaration + text).encode(encoding)
+
+    gpx, zwo = body(make_gpx(), "Montée"), body(ZWO, "Séance")
+    r = client.post("/api/routes/import", files={"file": ("r.gpx", gpx)})
+    assert r.status_code == 200 and r.json()["name"] == "Montée"
+    assert client.get(f"/api/routes/{r.json()['id']}").json()["name"] == "Montée"
+    r = client.post("/api/workouts/import", files={"file": ("w.zwo", zwo)})
+    assert r.status_code == 200 and r.json()["name"] == "Séance"
+
+
+def test_changing_devices_leaves_a_ready_ride_its_sensors(client, monkeypatch):
+    """KNOWN_ISSUES #53: it reconnected; on failure the ride was left without a hub."""
+    start_erg(client)
+    st = client.st
+    assert st.session.state == "ready"
+    monkeypatch.setattr(st, "hub_kind", "devices")
+    connected = []
+    monkeypatch.setattr(st, "connect", connected.append)
+    r = client.put("/api/profile", json={"power_meter_device_number": 1234}).json()
+    assert "after the ride" in r["devices_note"] and connected == []
+    client.post("/api/session/stop?save=false")
+    client.put("/api/profile", json={"power_meter_device_number": 1235})
+    assert connected == ["devices"]

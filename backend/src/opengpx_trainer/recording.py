@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import logging
 from collections import deque
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -54,6 +54,8 @@ log = logging.getLogger(__name__)
 APP_NAME = "OpenGPX Trainer"
 # ANT+ device type of each role (FIT antplus_device_type)
 ANTPLUS_DEVICE_TYPE = {"trainer": 17, "power_meter": 11, "heart_rate": 120}
+# Bluetooth LE device type of each role (FIT ble_device_type, same field as the ANT+ one)
+BLE_DEVICE_TYPE = {"trainer": 7, "power_meter": 2, "heart_rate": 1}
 
 
 def app_version() -> float | None:
@@ -118,6 +120,7 @@ def device_info_messages(sensors: list[UsedSensor], timestamp_s: float) -> list[
                 m.ant_device_number = u.device_number
         else:
             m.source_type = SourceType.BLUETOOTH_LOW_ENERGY
+            m.device_type = BLE_DEVICE_TYPE[u.role]
         i = u.identity
         if product_name := u.name or i.product_name:
             m.product_name = product_name[:20]
@@ -264,6 +267,24 @@ def _hrv_message(rr_s: list[float]) -> HrvMessage:
     return m
 
 
+def _fit_value(v: float | None, highest: int) -> float | None:
+    """A measured value as FIT can hold it: 0 when negative, none when absurd."""
+    if v is None or not v <= highest:  # NaN too
+        return None
+    return max(v, 0.0)
+
+
+def _storable(s: Sample) -> Sample:
+    """The sample without values its FIT field cannot hold: a single one (a sensor glitch)
+    would make the whole file fail, and the ride be lost."""
+    power = _fit_value(s.power_w, 0xFFFE)
+    cadence = _fit_value(s.cadence_rpm, 0xFE)
+    heart_rate = _fit_value(s.heart_rate_bpm, 0xFE)
+    if (power, cadence, heart_rate) == (s.power_w, s.cadence_rpm, s.heart_rate_bpm):
+        return s
+    return replace(s, power_w=power, cadence_rpm=cadence, heart_rate_bpm=heart_rate)
+
+
 def split_laps(samples: list[Sample]) -> list[list[Sample]]:
     """One lap per workout step: consecutive samples sharing a step index.
 
@@ -312,6 +333,7 @@ class Recorder:
         self.sensors.append(UsedSensor(role, transport, device_number, name, identity, timestamp_s))
 
     def add(self, s: Sample) -> None:
+        s = _storable(s)
         sec = int(s.timestamp_s)
         if sec == self._last_second and self.samples:
             prev_rr = self.samples[-1].rr_s
@@ -327,7 +349,7 @@ class Recorder:
         cls, samples: list[Sample], sensors: list[UsedSensor] | None = None
     ) -> Recorder:
         r = cls()
-        r.samples = list(samples)
+        r.samples = [_storable(s) for s in samples]
         r.sensors = list(sensors or [])
         r._last_second = int(samples[-1].timestamp_s) if samples else None
         return r
@@ -360,8 +382,13 @@ class Recorder:
         }
 
     def write_fit(
-        self, path: Path, athlete: Athlete | None = None, workout_name: str | None = None
+        self,
+        path: Path,
+        athlete: Athlete | None = None,
+        workout_name: str | None = None,
+        utc_offset_s: int | None = None,
     ) -> Path:
+        """``utc_offset_s``: the rider's local time (None: this machine's)."""
         if not self.samples:
             raise ValueError("Nothing recorded")
         athlete = athlete or Athlete()
@@ -543,7 +570,7 @@ class Recorder:
         b.add(ses)
 
         # local time of the ride (analysis tools show the time of day from it)
-        local = _fit_local_timestamp(last.timestamp_s)
+        local = _fit_local_timestamp(last.timestamp_s, utc_offset_s)
         tc = TimestampCorrelationMessage()
         tc.timestamp = ms(last.timestamp_s)
         tc.system_timestamp = ms(last.timestamp_s)
@@ -741,10 +768,13 @@ def _workout_messages(laps: list[list[Sample]], name: str | None) -> list:
     return out
 
 
-def _fit_local_timestamp(unix_s: float) -> int:
-    """FIT local timestamp: seconds since the FIT epoch, in this machine's local time."""
-    offset = datetime.fromtimestamp(unix_s).astimezone().utcoffset() or timedelta(0)
-    return int(unix_s + offset.total_seconds()) - FIT_EPOCH_S
+def _fit_local_timestamp(unix_s: float, utc_offset_s: int | None = None) -> int:
+    """FIT local timestamp: seconds since the FIT epoch, in local time (offset not given: this
+    machine's)."""
+    if utc_offset_s is None:
+        offset = datetime.fromtimestamp(unix_s).astimezone().utcoffset() or timedelta(0)
+        utc_offset_s = int(offset.total_seconds())
+    return int(unix_s + utc_offset_s) - FIT_EPOCH_S
 
 
 def ride_start_s(first: Sample) -> float:

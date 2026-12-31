@@ -15,6 +15,8 @@ import gpxpy
 import numpy as np
 
 EARTH_RADIUS_M = 6_371_008.8
+# longer is refused: the resampled grid would take an unreasonable amount of memory
+MAX_ROUTE_M = 3_000_000.0
 
 
 def haversine_m(lat1, lon1, lat2, lon2):
@@ -67,6 +69,8 @@ class Route:
         lat, lon, ele = lat[keep], lon[keep], ele[keep]
         cum = np.concatenate([[0.0], np.cumsum(haversine_m(lat[:-1], lon[:-1], lat[1:], lon[1:]))])
         self.total_distance_m = float(cum[-1])
+        if self.total_distance_m > MAX_ROUTE_M:
+            raise ValueError(f"Route longer than {MAX_ROUTE_M / 1000:.0f} km")
         # exactly uniform grid (step slightly adjusted) so smoothing & gradient are consistent
         n = max(2, int(math.ceil(self.total_distance_m / step_m)))
         self.d = np.linspace(0.0, self.total_distance_m, n + 1)
@@ -95,16 +99,17 @@ class Route:
 
     # --- construction ----------------------------------------------------------------------
     @classmethod
-    def from_gpx(cls, text: str, reverse: bool = False, **kwargs) -> Route:
+    def from_gpx(cls, text: str, reverse: bool = False, name: str | None = None, **kwargs) -> Route:
         """Route from a GPX file; ``reverse``: ridden from its end to its start (a climb
-        becomes its descent), named "<name> (reverse)"."""
+        becomes its descent), named "<name> (reverse)". ``name``: the one it has in the
+        library, instead of the file's (which may have none)."""
         gpx = gpxpy.parse(text)
         pts = [p for t in gpx.tracks for s in t.segments for p in s.points]
         if not pts:
             pts = [p for r in gpx.routes for p in r.points]
         if not pts:
             raise ValueError("GPX contains no track or route points")
-        name = gpx.name or (gpx.tracks[0].name if gpx.tracks else None) or "Route"
+        name = name or gpx.name or (gpx.tracks[0].name if gpx.tracks else None) or "Route"
         ele = np.array([p.elevation if p.elevation is not None else np.nan for p in pts], float)
         if np.all(np.isnan(ele)):
             ele[:] = 0.0  # TODO: fetch elevation from a DEM when the GPX has none
@@ -203,13 +208,34 @@ class Route:
             "max_altitude_m": round(float(self.ele.max()), 1),
         }
 
-    def geometry(self, max_points: int = 2000) -> dict:
-        """Decimated polyline + elevation profile for the UI."""
+    def geometry(self, max_points: int = 2000, tolerance_m: float = 1.0) -> dict:
+        """Decimated polyline + elevation profile for the UI.
+
+        About ``max_points`` evenly spaced points, plus the ones the bends need: on a long route
+        even spacing alone (75 m for 150 km) cuts hairpins and roundabouts."""
         stride = max(1, len(self.d) // max_points)
         idx = np.unique(np.concatenate([np.arange(0, len(self.d), stride), [len(self.d) - 1]]))
+        idx = self._refine(idx, tolerance_m)
         return {
             "latlon": np.column_stack([self.lat[idx], self.lon[idx]]).round(6).tolist(),
             "profile_distance_m": self.d[idx].round(1).tolist(),
             "altitude_m": self.ele[idx].round(1).tolist(),
             "grade": self.grade[idx].round(4).tolist(),
         }
+
+    def _refine(self, idx: np.ndarray, tolerance_m: float) -> np.ndarray:
+        """Add grid points to ``idx`` (sorted, both ends included) until the polyline, read at
+        any grid distance, is within ``tolerance_m`` of the route: each pass splits the segments
+        too far off at their worst point (Douglas-Peucker). Errors are taken at equal distance
+        along the route, not to the nearest line, as the UI places the rider by distance."""
+        north = np.radians(self.lat) * EARTH_RADIUS_M
+        east_scale = np.cos(np.radians(self.lat)) * EARTH_RADIUS_M
+        while True:
+            dn = north - np.interp(self.d, self.d[idx], north[idx])
+            de = np.radians(self.lon - np.interp(self.d, self.d[idx], self.lon[idx])) * east_scale
+            err = np.hypot(dn, de)
+            worst = np.repeat(np.maximum.reduceat(err, idx[:-1]), np.diff(idx))
+            split = np.flatnonzero((err[:-1] > tolerance_m) & (err[:-1] == worst))
+            if not len(split):
+                return idx
+            idx = np.union1d(idx, split)

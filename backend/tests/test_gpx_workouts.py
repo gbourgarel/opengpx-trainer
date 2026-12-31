@@ -1,5 +1,6 @@
 import math
 
+import numpy as np
 import pytest
 
 from opengpx_trainer.gpx.route import Route
@@ -71,8 +72,6 @@ def test_reversed_route_is_the_descent_of_the_climb():
 
 
 def test_gain_between_counts_only_climbing():
-    import numpy as np
-
     # up 100 m over 5 km, down 50 m, up 30 m: gain 130 m in total
     lat = 45.0 + np.arange(0, 1500) * 0.0001
     d = np.arange(0, 1500) * 11.119
@@ -99,6 +98,45 @@ ZWO = """<workout_file><name>Sweet spot</name><description>2x10</description><wo
 <FreeRide Duration="120"/>
 <Cooldown Duration="300" PowerLow="0.6" PowerHigh="0.4"/>
 </workout></workout_file>"""
+
+
+def hairpin_route(km: float) -> Route:
+    """460 m straights joined by hairpins of 10 m radius."""
+    x, y, row = [], [], 0
+    while len(x) < 2 or row * 491.4 < km * 1000:
+        east = row % 2 == 0
+        side, sign = (460, 1) if east else (0, -1)
+        x.append(460 - side)
+        y.append(row * 20)
+        for k in range(17):
+            a = k * math.pi / 16
+            x.append(side + sign * 10 * math.sin(a))
+            y.append(row * 20 + 10 - 10 * math.cos(a))
+        row += 1
+    m = math.degrees(1 / 6_371_008.8)
+    lat = 45 + np.array(y) * m
+    lon = 6 + np.array(x) * m / math.cos(math.radians(45))
+    return Route("hairpins", lat, lon, np.zeros(len(x)))
+
+
+@pytest.mark.parametrize("km", [5, 150])
+def test_geometry_keeps_the_bends_of_long_routes(km):
+    r = hairpin_route(km)
+    g = r.geometry()
+    d = np.array(g["profile_distance_m"])
+    lat, lon = np.array(g["latlon"]).T
+    m = math.radians(1) * 6_371_008.8
+    dn = (np.interp(r.d, d, lat) - r.lat) * m
+    de = (np.interp(r.d, d, lon) - r.lon) * m * math.cos(math.radians(45))
+    assert np.hypot(dn, de).max() < 1.3  # tolerance (1 m) + rounding
+    assert np.all(np.diff(d) > 0)
+    assert (d[0], d[-1]) == (0, round(r.total_distance_m, 1))
+    assert len(d) == len(lat) == len(g["altitude_m"]) == len(g["grade"])
+
+
+def test_geometry_adds_no_points_on_a_straight_route():
+    r = Route.from_gpx(make_gpx(n=14_000))  # ~156 km
+    assert len(r.geometry()["latlon"]) < 2200
 
 
 def test_parse_zwo():

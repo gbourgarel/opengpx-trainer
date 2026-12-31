@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { profileChanged, type ProfileGuard } from '../profileDiff'
-import { api, type BikePreset, type DeviceStatus, type Profile } from '../api'
+import { api, browserEngine, type BikePreset, type DeviceStatus, type Profile } from '../api'
 import { DevicesCard, type DeviceRole } from '../components/DevicesCard'
 import { NumberInput } from '../components/NumberInput'
 import { OSM_TILES } from '../mapTiles'
@@ -190,7 +190,8 @@ export function ProfilePage({
         </div>
       </div>
 
-      <DevicesCard p={p} set={set} devices={devices} />
+      {/* browser engine: the sensors are chosen when connecting, not kept in the profile */}
+      {!browserEngine() && <DevicesCard p={p} set={set} devices={devices} />}
 
       <div className="card">
         <h3>Power source</h3>

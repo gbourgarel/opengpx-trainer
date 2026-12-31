@@ -563,7 +563,12 @@ class CrankTorquePower:
         cadence             = 60 * 2048 * d_events / d_period          [rpm]
     The sensor repeats its last page while the crank is not turning: after ``stall_s``
     without a new event, power and cadence are 0.
+
+    The period (1/2048 s) wraps every 32 s: after a longer stop, the first event only sets
+    the new reference (see ``CrankCadence``, Bluetooth).
     """
+
+    MAX_GAP_S = 16.0  # half the wrap
 
     def __init__(self, stall_s: float = 3.0):
         self.stall_s = stall_s
@@ -582,7 +587,7 @@ class CrankTorquePower:
         if d_ev:
             d_period = (m.accumulated_period - prev.accumulated_period) % 65536
             d_torque = (m.accumulated_torque - prev.accumulated_torque) % 65536
-            if d_period:
+            if d_period and now - self.last_event_at <= self.MAX_GAP_S:
                 self.power_w = 128 * math.pi * d_torque / d_period
                 self.cadence_rpm = 60 * 2048 * d_ev / d_period
             self.last, self.last_event_at = m, now

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { clearTileCache, loadTile, prefetch, tileStats, wantedTiles } from '../src/scenery/tiles'
+import { BLANK_MAX_BYTES, clearTileCache, isBlankImage, loadTile, prefetch, tileStats, wantedTiles } from '../src/scenery/tiles'
 
 // fake network: every request counted, answered after a few ms
 const fetched = new Map<string, number>()
@@ -22,7 +22,19 @@ async function settle(): Promise<void> {
 // a straight 2 km route heading north from Annecy (IGN coverage)
 const points = (d: number): [number, number] => [6.13, 45.9 + d / 111_000]
 
+const rgba = (n: number, v: number) => new Uint8ClampedArray(n * 4).fill(v)
+
 export const checks = {
+  "IGN's blank tile: all white, JPEG noise tolerated; any real pixel is imagery": () => {
+    assert.equal(isBlankImage(rgba(256 * 256, 255)), true)
+    assert.equal(isBlankImage(rgba(256 * 256, 252)), true)
+    const one = rgba(256 * 256, 255)
+    one[4 * 1000 + 2] = 200 // one bluish pixel
+    assert.equal(isBlankImage(one), false)
+    assert.equal(isBlankImage(rgba(256 * 256, 0)), false)
+    assert.equal(isBlankImage(new Uint8ClampedArray(0)), false)
+    assert.ok(BLANK_MAX_BYTES >= 1651 && BLANK_MAX_BYTES < 10_000) // blank 1651 B, imagery > 10 KB
+  },
   'no tile downloaded twice (prefetch and MapLibre asking at the same time)': async () => {
     clearTileCache()
     fetched.clear()

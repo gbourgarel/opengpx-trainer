@@ -50,8 +50,8 @@ and heart-rate sensors on either protocol.
   power meter, *power match* corrects the ERG target so the meter reads the requested power.
 * Rides are recorded to `.fit` (cycling / virtual activity, one lap per workout step). Once a
   ride is saved, "How was it?" lets you **rename** it, then the app offers its `.fit` file
-  (named `<date> <name>.fit`, to upload by hand to Strava, Garmin Connect…, with a link to
-  Strava's upload page) and, with an intervals.icu key, **asks** whether to upload it there
+  (named `<date> <name>.fit`, to upload by hand to Strava, Garmin Connect…, with links to
+  the upload pages of Strava and Garmin Connect) and, with an intervals.icu key, **asks** whether to upload it there
   (never automatic; the name is sent with it). A ride can also be renamed in History: that
   changes the history and the `.fit` download, not a copy already on intervals.icu.
 * A ride in progress is checkpointed every 30 s: after a crash it is recovered into the history
@@ -96,6 +96,22 @@ yet. Feedback welcome.
 the app (stop a ride, change the profile, upload to intervals.icu). Use it on a trusted
 private network only. Requests sent by other web sites open in the browser are refused (the
 `Origin` must be the app's own address), but DNS rebinding is not guarded against.
+
+### On a phone (iPhone, Android)
+
+On a narrow screen the app has its own layout: tabs at the bottom, sensors in a panel opened from
+the status line, a ride screen with pause / stop at the bottom (portrait or landscape), and the
+3D view. During a ride on a route, turning the phone sideways opens the 3D view and upright
+brings the dashboard back; a swipe (left to the view, right back) or the buttons do the same in
+either orientation. Two ways to use it:
+
+* **Companion screen**: the sensors stay connected to the computer, the phone shows and controls
+  the ride (LAN set-up above). Any phone browser works, Safari included. Over plain `http://` the
+  phone's screen may sleep: set its auto-lock to "never" for the ride, or serve the app over HTTPS
+  (e.g. `tailscale serve 8000`).
+* **Ride from the phone** (browser engine, below, over HTTPS): Chrome on Android; on iPhone and
+  iPad only a browser with Web Bluetooth such as Bluefy, as Safari and Chrome have none there.
+  Not yet tried with real sensors.
 
 Bluetooth sensors need nothing else (on macOS, allow Bluetooth for Terminal, see below). An
 ANT+ stick works as is on macOS. On Windows it needs the WinUSB driver once: plug the stick in,
@@ -169,6 +185,81 @@ in progress). Environment variables:
 | `OPENGPX_TRAINER_ANT_LOG`  | CSV file where every raw ANT+ page and every command sent is logged; also requests the trainer's command status (page 71) every 5 s (debugging) |
 | `OPENGPX_TRAINER_FRONTEND` | built UI to serve instead of the packaged one / `frontend/dist` |
 | `OPENGPX_TRAINER_SIMULATOR` | `1`: show the Simulator button (same as `--simulator`)   |
+
+### Browser engine (hosted version, work in progress)
+
+With `--browser-engine` (or `OPENGPX_TRAINER_BROWSER_ENGINE=1`) the page runs everything a ride
+needs: Bluetooth sensors (Web Bluetooth), physics, targets, telemetry and time estimates
+(`frontend/src/engine/`, a port of the Python engine). The server only stores the library, the
+profile and the finished rides, and writes the FIT files. Nothing is sent to it during a ride.
+
+* Chrome or Edge on a computer or Android (Bluefy on iPhone / iPad, see "On a phone"), and HTTPS
+  (or `localhost`): Web Bluetooth needs both.
+* To try it over plain HTTP on a private network, in the browser that rides: open
+  `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (`edge://flags/…`), add
+  `http://<server's IP>:<port>`, enable it and relaunch the browser.
+* Without `--accounts` (below) every visitor shares the same data: do not put it on a public
+  address. Not there yet: ANT+, calibration, a second device following the ride, the time estimates in the
+  routes list. Sensors are chosen again after a page reload.
+* The ride is kept in the browser (IndexedDB) until the server has it, and sent at the next start
+  after a crash or a lost connection.
+
+The two engines must behave the same. `backend/tests/test_engine_reference.py` plays reference
+rides with the Python one, and `cd frontend && npm run check` replays them in the browser's.
+After changing the Python engine: `cd backend && uv run python -m tests.test_engine_reference`,
+then bring `frontend/src/engine/` along until the checks pass.
+
+### Accounts (hosted version)
+
+`--accounts` (or `OPENGPX_TRAINER_ACCOUNTS=1`, implies the browser engine) asks visitors to sign
+in; each has their own profile, routes, workouts and rides. There is no open registration and no
+e-mail: the administrator, on the server, makes links to hand over (same
+`OPENGPX_TRAINER_DATA` as the server).
+
+```bash
+uv run opengpx-trainer invite --url https://<address>                # a new account
+uv run opengpx-trainer reset-password <name> --url https://<address>  # a new password
+uv run opengpx-trainer users
+uv run opengpx-trainer delete-user <name>
+uv run opengpx-trainer import <name> <folder>      # bring the data of a local install
+```
+
+`import` adds the history (with its FIT files), routes, workouts and profile of a local install
+to an account. Its user quits the app and sends their data folder (`~/.opengpx-trainer`), which
+you unzip. What the account already has is not added twice. A profile already filled in online
+is kept (`--profile` replaces it), and the intervals.icu API key is never imported.
+
+In the Profile tab, each user can download their data (zip) or delete their account (the
+owner's cannot be deleted: its data is the local app's).
+
+The **first account is the owner's**: it has the library, history and profile already in the
+data directory, which are also what the app shows without `--accounts`. Passwords are stored
+as scrypt hashes, intervals.icu keys encrypted with `secret.key` (data directory).
+
+With accounts, request sizes are limited (GPX files: 10 MB, workouts: 1 MB) and repeated
+failed sign-ins are refused for 15 minutes. A route longer than 3000 km is refused in any mode.
+
+#### Hosting it for friends (own computer + Tailscale Funnel)
+
+[Funnel](https://tailscale.com/kb/1223/funnel) publishes the app with HTTPS on a public
+`https://<machine>.<tailnet>.ts.net` address, without opening a port of the router. Only ever
+with `--accounts`.
+
+1. Build the UI (`cd frontend && npm install && npm run build`).
+2. Choose the data directory of the hosted app, and use the same one in every command below.
+3. Make your own (owner) account **before** publishing:
+   `OPENGPX_TRAINER_DATA=<dir> uv run opengpx-trainer invite --url https://<address>`
+4. Start the server, on localhost only:
+   `OPENGPX_TRAINER_DATA=<dir> uv run opengpx-trainer --accounts --no-browser --port 8001`
+5. `tailscale funnel --bg 8001` (stays on across reboots; `tailscale funnel reset` stops it).
+6. Open the invitation link, then invite the others the same way.
+
+The computer must stay awake (macOS: `caffeinate -s` while serving, on mains power) and the
+server does not restart by itself after a reboot. Back up regularly, to another disk:
+`OPENGPX_TRAINER_DATA=<dir> uv run opengpx-trainer backup <folder>`. A backup holds everyone's
+data and the key of their API keys: keep it private. To restore, use the backup folder as data
+directory.
+
 ## Ride screen
 
 * Auto start when you pedal, auto pause after 3 s without power or cadence, auto resume. On
@@ -278,7 +369,7 @@ in progress). Environment variables:
   the ride (ANT+ device type 17 / 11 / 120, device number, and what the sensor broadcasts
   about itself: manufacturer, model, serial number, hardware / software version, battery from
   the ANT+ common pages 80-82 and the heart-rate pages 2 / 3 / 7; over Bluetooth the
-  advertised name, the Device Information service (manufacturer, model, numeric serial
+  Bluetooth device type 7 / 2 / 1, the advertised name, the Device Information service (manufacturer, model, numeric serial
   number, firmware version) and the Battery Level, in %). Simulated sensors are not declared.
 * The workout **as ridden** embedded in the activity (`workout` + one `workout_step` per
   workout lap: ridden duration, so skips / extensions are reflected; power target = range of

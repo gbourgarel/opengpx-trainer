@@ -7,6 +7,9 @@
 // * The finest level (z19, ~30 cm/px) is a bonus, IGN only: where IGN has no z19 tile the view
 //   stays at z18 there (MapLibre shows the parent tile) rather than switching source for a
 //   finer level (user's choice); and it is prefetched last, when the network keeps up.
+// * Outside France IGN does not always answer 404: at z13-14 (Switzerland, the sea, Italy) it
+//   sends a plain white JPEG (1651 bytes) with a 200. Such a tile is taken as missing and the
+//   fallback is used (a real orthophoto is > 10 KB, so only small bodies are decoded).
 // * Terrain: AWS Terrain Tiles (Terrarium encoding).
 import type { AddProtocolAction } from 'maplibre-gl'
 import { escapeHtml, tileUrl } from '../mapTiles'
@@ -24,6 +27,35 @@ export class NoTile extends Error {
   }
 }
 const missing = new Set<string>() // tiles known not to exist: never asked again
+const ignBlank = new Set<string>() // IGN sent a plain white tile: ask the fallback directly
+
+/** Bodies at most this size may be IGN's blank tile (it is 1651 bytes, real imagery > 10 KB). */
+export const BLANK_MAX_BYTES = 4096
+
+/** Every pixel white (RGBA data; JPEG noise tolerated): IGN's "no imagery here" tile. */
+export function isBlankImage(rgba: Uint8ClampedArray): boolean {
+  if (rgba.length === 0) return false
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i] < 250 || rgba[i + 1] < 250 || rgba[i + 2] < 250) return false
+  }
+  return true
+}
+
+/** Decode a small tile and tell whether it is blank; false when it cannot be decoded here. */
+async function blankTile(buf: ArrayBuffer): Promise<boolean> {
+  if (buf.byteLength > BLANK_MAX_BYTES) return false
+  try {
+    const bmp = await createImageBitmap(new Blob([buf]))
+    const canvas = new OffscreenCanvas(bmp.width, bmp.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
+    ctx.drawImage(bmp, 0, 0)
+    bmp.close()
+    return isBlankImage(ctx.getImageData(0, 0, canvas.width, canvas.height).data)
+  } catch {
+    return false // not decodable (or no canvas, e.g. in Node): keep the tile as it is
+  }
+}
 export const DEM_MAX_ZOOM = 14
 export const ESRI_IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
 const ESRI_CREDIT = 'Esri, Vantor, Earthstar Geographics, and the GIS User Community'
@@ -65,8 +97,15 @@ export async function fetchTile(key: string, signal: AbortSignal): Promise<Array
     return body(r)
   }
   if (missing.has(key)) throw new NoTile(key)
+  if (ignBlank.has(key)) return fromFallback(key, z, x, y, signal)
   const r0 = await fetch(ign(z, x, y), { signal })
-  if (r0.ok) return body(r0)
+  if (r0.ok) {
+    const buf = await body(r0)
+    if (!(await blankTile(buf))) return buf
+    fail('IGN blank -> fallback')
+    ignBlank.add(key)
+    return fromFallback(key, z, x, y, signal)
+  }
   if (r0.status !== 404) {
     fail(`IGN ${r0.status}`)
     throw new Error(`IGN tile ${key}: ${r0.status}`)
@@ -77,6 +116,10 @@ export async function fetchTile(key: string, signal: AbortSignal): Promise<Array
     throw new NoTile(key)
   }
   fail('IGN 404 -> fallback')
+  return fromFallback(key, z, x, y, signal)
+}
+
+async function fromFallback(key: string, z: number, x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer> {
   const r = await fetch(tileUrl(fallback.url, z, x, y), { signal }) // outside IGN's coverage
   if (!r.ok) {
     fail(`fallback ${r.status}`)

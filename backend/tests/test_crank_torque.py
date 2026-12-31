@@ -72,3 +72,16 @@ def test_hub_prefers_crank_torque_pages_over_power_only(monkeypatch):
     hub._on_power(page16(3, 1400, 200))  # page 16 says 200 W: ignored now
     assert hub._s.pm_power.value == pytest.approx(300, abs=1)
     assert hub._s.pm_cadence.value == 90
+
+
+def test_crank_torque_after_a_stop_longer_than_the_period_can_tell():
+    """KNOWN_ISSUES #49: 32.1 s later the period reads 0.1 s, once 602 rpm and 1577 W."""
+    c = pf.CrankTorquePower()
+    c.update(pf.decode_power(page18(1, 1, 90, 0, 0)), now=0.0)
+    stopped = pf.decode_power(page18(2, 2, 90, 1365, 800))
+    c.update(stopped, now=0.7)
+    c.update(stopped, now=5.0)
+    period = 1365 + int(32.1 * 2048)
+    assert c.update(pf.decode_power(page18(3, 3, 90, period, 1600)), now=32.8) == (0.0, 0.0)
+    _, cad = c.update(pf.decode_power(page18(4, 4, 90, period + 1365, 2400)), now=33.5)
+    assert cad == pytest.approx(90, abs=0.1)

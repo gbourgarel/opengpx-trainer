@@ -67,9 +67,11 @@ export function Immersive(p: ImmersiveProps) {
             {p.sound ? 'Sound on' : 'Sound off'}
           </button>
         )}
-        <button onClick={fullscreen.toggle} title="Browser full screen (F)">
-          {fullscreen.on ? 'Exit full screen' : '⛶ Full screen'} <kbd>F</kbd>
-        </button>
+        {!!document.documentElement.requestFullscreen && (
+          <button onClick={fullscreen.toggle} title="Browser full screen (F)">
+            {fullscreen.on ? 'Exit full screen' : '⛶ Full screen'} <kbd>F</kbd>
+          </button>
+        )}
         <button onClick={onExit} title="Back to the normal ride screen (V or Esc)">
           ⤢ Normal view <kbd>V</kbd>
         </button>
@@ -197,7 +199,7 @@ function PowerBlock({ tel, workout, ftp, sourceLabel }: ImmersiveProps) {
 }
 
 /** Target ± 25 %, zone bands as on the dial (ok: ± max(5 %, 5 W), warn: ± max(10 %, 10 W)). */
-function ZoneBar({ power, target }: { power: number; target: number }) {
+export function ZoneBar({ power, target }: { power: number; target: number }) {
   const lo = target * 0.75
   const hi = target * 1.25
   const pct = (w: number) => Math.min(100, Math.max(0, ((w - lo) / (hi - lo)) * 100))

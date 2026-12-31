@@ -145,3 +145,15 @@ def test_ble_hub_reads_then_follows_the_battery_level():
     h = BleHub({"heart_rate": ("H", "Polar")})
     asyncio.run(h._battery(NoBattery(), BleDevice("H", "Polar", {"heart_rate"})))
     assert h.status()["heart_rate"]["battery"]["level"] is None
+
+
+def test_crank_cadence_after_a_stop_longer_than_the_event_time_can_tell():
+    """KNOWN_ISSUES #49: 64.1 s later the event time reads 0.1 s, once 602 rpm."""
+    c = bp.CrankCadence()
+    c.update(100, 1000, now=0.0)
+    c.update(101, 1683, now=0.7)
+    c.update(101, 1683, now=5.0)
+    t = 1683 + int(64.1 * 1024)
+    assert c.update(102, t % 65536, now=64.8) == 0.0
+    assert not c.stalled(now=64.8)
+    assert c.update(103, (t + 683) % 65536, now=65.5) == pytest.approx(89.96, abs=0.1)

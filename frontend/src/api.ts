@@ -1,4 +1,7 @@
-// Typed client for the Python backend.
+// Typed client for the Python backend. When the server is started with --browser-engine, the
+// sensors, the ride and its estimates are handled in this page instead (engine/local.ts).
+import type { Role } from './engine/hub'
+import type { LocalEngine } from './engine/local'
 
 export type PowerSource = 'auto' | 'trainer' | 'power_meter'
 
@@ -180,6 +183,8 @@ export interface DeviceStatus {
   ble_id: string | null
   name: string | null
   wanted: number | string | null
+  /** false: this engine cannot calibrate it (browser engine) */
+  can_calibrate?: boolean
   /** the device itself asks for a calibration (trainer: spin-down) */
   calibration_requested?: boolean
   /** running or last calibration of this sensor (since the sensors were connected) */
@@ -364,11 +369,57 @@ const upload = <T,>(url: string, file: File) => {
   return req<T>('POST', url, fd)
 }
 
+let engine: LocalEngine | null = null
+
+export interface User {
+  id: number
+  name: string
+  is_owner: boolean
+}
+
+let user: User | null = null
+
+/** The signed-in user (hosted version), null without accounts. */
+export const currentUser = () => user
+
+/** Ask the server which engine rides: to be awaited before the app is shown. False when the
+ * sign-in page is to be shown instead. */
+export async function initApi() {
+  const c = await req<{ engine: 'server' | 'browser'; simulator_offered: boolean; accounts: boolean; user: User | null }>('GET', '/api/config')
+  user = c.user
+  if (c.accounts && !user) return false
+  if (c.engine === 'browser') engine = new (await import('./engine/local')).LocalEngine(req, c.simulator_offered, user)
+  return true
+}
+
+export const auth = {
+  /** The name whose password the link resets, null for a new account. */
+  invite: (token: string) => req<{ reset_name: string | null }>('POST', '/api/auth/invite', { token }),
+  register: (token: string, name: string, password: string) => req<{ user: User }>('POST', '/api/auth/register', { token, name, password }),
+  login: (name: string, password: string) => req<{ user: User }>('POST', '/api/auth/login', { name, password }),
+  logout: () => req<{ ok: boolean }>('POST', '/api/auth/logout'),
+  deleteAccount: (password: string) => req<{ ok: boolean }>('POST', '/api/account/delete', { password }),
+}
+
+/** The engine of this page, null when the server rides. */
+export const browserEngine = () => engine
+
+const local = <T,>(fn: (e: LocalEngine) => T | Promise<T>, server: () => Promise<T>): Promise<T> => {
+  const e = engine
+  return e ? (async () => fn(e))() : server()
+}
+
+const tellProfile = (p: Profile) => {
+  engine?.setProfile(p)
+  return p
+}
+
 export const api = {
-  getProfile: () => req<Profile>('GET', '/api/profile'),
-  putProfile: (p: Partial<Profile>) => req<Profile>('PUT', '/api/profile', p),
+  getProfile: () => req<Profile>('GET', '/api/profile').then(tellProfile),
+  putProfile: (p: Partial<Profile>) => req<Profile>('PUT', '/api/profile', p).then(tellProfile),
   bikePresets: () => req<BikePreset[]>('GET', '/api/bike-presets'),
-  routeEstimate: (id: number, o: { reverse: boolean; windKmh: number; windFromDeg: number; workoutId: number | null; air: RideAir; startM?: number }) => {
+  routeEstimate: (id: number, o: { reverse: boolean; windKmh: number; windFromDeg: number; workoutId: number | null; air: RideAir; startM?: number }): Promise<RouteEstimate> => {
+    if (engine) return engine.routeEstimate(id, o)
     const q = new URLSearchParams({ reverse: String(o.reverse), wind_kmh: String(o.windKmh), wind_from_deg: String(o.windFromDeg) })
     if (o.startM) q.set('start_m', String(o.startM))
     if (o.workoutId != null) q.set('workout_id', String(o.workoutId))
@@ -382,30 +433,43 @@ export const api = {
   rideFeedback: (rideId: number, body: { rpe: number | null; feel: number | null; carbs_g: number | null; water_ml: number | null }) =>
     req<{ ok: boolean; uploaded: boolean }>('PUT', `/api/rides/${rideId}/feedback`, body),
 
-  connect: (kind: 'devices' | 'simulator') => req<{ hub: string; warnings?: string[] }>('POST', '/api/devices/connect', { kind }),
+  connect: (kind: 'devices' | 'simulator') =>
+    local<{ hub: string; warnings?: string[] }>((e) => e.connect(kind), () => req('POST', '/api/devices/connect', { kind })),
+  /** browser engine: choose the sensor of a role in the browser's dialog (from a click) */
+  pair: async (role: Role, allDevices = false) => engine?.pair(role, allDevices),
+  unpair: async (role: Role) => engine?.unpair(role),
   scan: (seconds = 6) => req<ScanResult>('POST', `/api/devices/scan?seconds=${seconds}`),
-  disconnect: () => req('POST', '/api/devices/disconnect'),
+  disconnect: () => local<unknown>((e) => e.disconnect(), () => req('POST', '/api/devices/disconnect')),
   calibrate: (role: CalibrationRole) => req<CalibrationInfo>('POST', '/api/devices/calibrate', { role }),
   cancelCalibration: () => req('POST', '/api/devices/calibrate/cancel'),
 
   workouts: () => req<Workout[]>('GET', '/api/workouts'),
   importWorkout: (f: File) => upload<Workout>('/api/workouts/import', f),
-  deleteWorkout: (id: number) => req('DELETE', `/api/workouts/${id}`),
-  planned: () => req<PlannedWorkout[]>('GET', '/api/intervals/planned'),
+  deleteWorkout: async (id: number) => {
+    engine?.checkUnused('workout', id)
+    return req('DELETE', `/api/workouts/${id}`)
+  },
+  planned: () => req<PlannedWorkout[]>('GET', `/api/intervals/planned?today=${localDate(new Date())}`),
   importPlanned: (id: number) => req<Workout>('POST', `/api/intervals/import/${id}`),
 
   routes: () => req<RouteSummary[]>('GET', '/api/routes'),
-  route: (id: number, reverse = false) => req<RouteDetail>('GET', `/api/routes/${id}${reverse ? '?reverse=true' : ''}`),
+  route: (id: number, reverse = false) => 
+    local((e) => e.route(id, reverse), () => req<RouteDetail>('GET', `/api/routes/${id}${reverse ? '?reverse=true' : ''}`)),
   importRoute: (f: File) => upload<RouteSummary>('/api/routes/import', f),
-  deleteRoute: (id: number) => req('DELETE', `/api/routes/${id}`),
+  deleteRoute: async (id: number) => {
+    engine?.checkUnused('route', id)
+    return req('DELETE', `/api/routes/${id}`)
+  },
 
-  start: (body: StartRequest) => req<{ ok: boolean; name: string; session_id: string }>('POST', '/api/session/start', body),
+  start: (body: StartRequest) =>
+    local((e) => e.start(body), () => req<{ ok: boolean; name: string; session_id: string }>('POST', '/api/session/start', body)),
   /** the last distinct workout / route rides, to start again ("Ride again") */
   rideAgain: () => req<RideAgain[]>('GET', '/api/rides/again'),
   workout: (id: number) => req<Workout>('GET', `/api/workouts/${id}`),
-  pause: () => req('POST', '/api/session/pause'),
-  resume: () => req('POST', '/api/session/resume'),
-  stop: (save = true) => req<{ saved: { ride_id: number } | null }>('POST', `/api/session/stop?save=${save}`),
+  pause: () => local<unknown>((e) => e.pause(), () => req('POST', '/api/session/pause')),
+  resume: () => local<unknown>((e) => e.resume(), () => req('POST', '/api/session/resume')),
+  stop: (save = true) =>
+    local((e) => e.stop(save), () => req<{ saved: { ride_id: number } | null }>('POST', `/api/session/stop?save=${save}`)),
   adjust: (a: {
     intensity_pct?: number
     effort_pct?: number
@@ -413,13 +477,14 @@ export const api = {
     manual_target_w?: number
     trainer_effect_pct?: number
   }) =>
-    req('POST', '/api/session/adjust', a),
+    local<unknown>((e) => e.adjust(a), () => req('POST', '/api/session/adjust', a)),
   /** the ride's workout as edited by the rider (skipped / extended steps) */
-  sessionWorkout: () => req<Workout & { workout_rev: number }>('GET', '/api/session/workout'),
-  skipStep: () => req<Workout & { workout_rev: number }>('POST', '/api/session/step', { action: 'skip' }),
-  extendStep: (seconds: number) => req<Workout & { workout_rev: number }>('POST', '/api/session/step', { action: 'extend', seconds }),
+  sessionWorkout: () => local((e) => e.sessionWorkout(), () => req<Workout & { workout_rev: number }>('GET', '/api/session/workout')),
+  skipStep: () => local((e) => e.skipStep(), () => req<Workout & { workout_rev: number }>('POST', '/api/session/step', { action: 'skip' })),
+  extendStep: (seconds: number) =>
+    local((e) => e.extendStep(seconds), () => req<Workout & { workout_rev: number }>('POST', '/api/session/step', { action: 'extend', seconds })),
 
-  setSim: (s: Partial<SimSettings>) => req<SimSettings>('PUT', '/api/simulator', s),
+  setSim: (s: Partial<SimSettings>) => local((e) => e.setSim(s), () => req<SimSettings>('PUT', '/api/simulator', s)),
 
   /** the installed version of the app (null when not installed as a package) */
   version: () => req<{ version: string | null }>('GET', '/api/version'),
@@ -430,6 +495,9 @@ export const api = {
   renameRide: (id: number, name: string) => req<{ ok: boolean; name: string }>('PATCH', `/api/rides/${id}`, { name }),
   uploadRide: (id: number) => req<{ intervals_activity_id: string; already?: boolean }>('POST', `/api/rides/${id}/upload`),
 }
+
+/** The date here, YYYY-MM-DD (`toISOString` gives the one in UTC). */
+export const localDate = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 
 export const fmtTime = (s: number | undefined | null) => {
   if (s == null || !isFinite(s)) return '--:--'

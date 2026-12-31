@@ -2,11 +2,12 @@
 
 import datetime as dt
 
+import pytest
 from fastapi.testclient import TestClient
 
 from opengpx_trainer.app import create_app
 from opengpx_trainer.checkpoint import RideCheckpoint, load_checkpoint
-from opengpx_trainer.recording import Sample
+from opengpx_trainer.recording import Recorder, Sample
 from opengpx_trainer.storage import Storage
 from tests.test_app import start_erg
 
@@ -171,3 +172,26 @@ def test_recovered_ride_keeps_its_sensors_in_the_fit(tmp_path):
         ("Polar H10 1234", 123),
         (None, 89),
     ]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"cadence_rpm": 602.0},
+        {"power_w": 70000.0},
+        {"power_w": -5.0},
+        {"heart_rate_bpm": 300.0},
+        {"power_w": float("nan")},
+    ],
+)
+def test_one_absurd_value_does_not_lose_the_ride(tmp_path, bad):
+    """KNOWN_ISSUES #49: a value its FIT field cannot hold made the whole file fail."""
+    ride = samples(60)
+    for k, v in bad.items():
+        setattr(ride[30], k, v)
+    added = Recorder()
+    for s in ride:
+        added.add(s)
+    for rec in (added, Recorder.from_samples(ride)):
+        assert rec.write_fit(tmp_path / "r.fit").stat().st_size > 0
+        assert len(rec.samples) == 60 and rec.summary()["max_power_w"] < 1000

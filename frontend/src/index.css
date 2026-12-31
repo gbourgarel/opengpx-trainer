@@ -1426,3 +1426,42 @@ button.big {
   border-top: 1px solid var(--grid);
   font-size: 13px;
 }
+
+/* sign-in page (hosted version) */
+.login {
+  max-width: 340px;
+  margin: 10vh auto;
+  padding: 0 16px;
+  text-align: center;
+}
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+.login h1 {
+  margin-bottom: 16px;
+}
+.login h3 {
+  margin: 0;
+}
+.login label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+}
+.privacy {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.account form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.account form p {
+  flex-basis: 100%;
+}
