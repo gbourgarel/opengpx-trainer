@@ -1,4 +1,5 @@
-# Backend tests on the systems the app is installed on (macOS, Windows).
+# Backend tests on the systems the app is installed on (macOS, Windows), and frontend checks:
+# among them, the browser engine replays the reference rides of the Python one.
 name: tests
 
 on:
@@ -22,3 +23,25 @@ jobs:
       - name: Lint
         working-directory: backend
         run: uv run ruff check . && uv run ruff format --check .
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Checks
+        working-directory: frontend
+        run: npm run check
+      - name: Build
+        working-directory: frontend
+        run: npm run build
