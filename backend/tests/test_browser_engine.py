@@ -83,7 +83,8 @@ def test_no_ride_nor_estimate_on_the_server(client):
     with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws/live") as ws:
         ws.receive_json()
     got = client.get(f"/api/routes/{rid}/gpx").json()
-    assert got["gpx"] == GPX.read_text(encoding="utf-8") and got["name"]
+    # the bytes, not read_text(): it would turn the CRLF of a Windows checkout into LF
+    assert got["gpx"] == GPX.read_bytes().decode("utf-8") and got["name"]
 
 
 def test_a_posted_ride_is_stored_once(client):

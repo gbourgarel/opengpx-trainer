@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -81,6 +83,7 @@ def test_a_used_reset_link_ends_the_other_ones(app):  # noqa: F811
         accounts.invite(second)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has ACLs, not these permission bits")
 def test_the_data_directory_is_private(app):  # noqa: F811
     assert app.state.st.storage.data_dir.stat().st_mode & 0o077 == 0
 
