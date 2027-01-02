@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import { stepWatts, type Step } from '../api'
 import { powerZoneOfFraction } from '../zones'
+import { unitsFor, type Units } from '../units'
+
+const METRIC = unitsFor('metric')
 
 // ---------------------------------------------------------------------------------------
 // Workout profile (SVG): one polygon per step, coloured by its Coggan power zone, progress
@@ -179,6 +182,7 @@ export function LocalProfile({
   loop,
   height = 96,
   current,
+  units = METRIC,
 }: {
   distance: number[]
   altitude: number[]
@@ -189,6 +193,7 @@ export function LocalProfile({
   height?: number
   // optional: show the current grade (rise/run), altitude and climb rate under the profile
   current?: { grade: number; altitude: number; vamMh?: number | null }
+  units?: Units
 }) {
   const total = distance[distance.length - 1] || 1
   // ~5 minutes ahead at the average speed, between 1.5 and 5 km; a little behind for context
@@ -224,24 +229,25 @@ export function LocalProfile({
     return <polygon key={i} points={`${x(p.rel)},${height} ${x(p.rel)},${y(p.alt)} ${x(q.rel)},${y(q.alt)} ${x(q.rel)},${height}`} fill={gradeColor(p.g)} />
   })
   const ticks = []
-  for (let k = 1; k * 1000 <= ahead; k++) ticks.push(k)
-  // next kilometre: elevation change and mean grade
+  const tickM = units.distanceStepM
+  for (let k = 1; k * tickM <= ahead; k++) ticks.push(k)
+  // next kilometre (or mile): elevation change and mean grade
   const at = (rel: number) => interp(distance, altitude, loop ? ((rel % total) + total) % total : Math.min(rel, total))
-  const nextLen = loop ? 1000 : Math.min(1000, total - position)
+  const nextLen = loop ? tickM : Math.min(tickM, total - position)
   const rise = nextLen > 50 ? at(position + nextLen) - at(position) : 0
   return (
     <div className="local-profile">
       <div className="km-labels">
         {ticks.map((k) => (
-          <i key={k} style={{ left: `${(x(position + k * 1000) / W) * 100}%` }}>
-            +{k} km
+          <i key={k} style={{ left: `${(x(position + k * tickM) / W) * 100}%` }}>
+            +{k} {units.distanceUnit}
           </i>
         ))}
       </div>
       <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="profile-svg" style={{ height }}>
         {polys}
         {ticks.map((k) => (
-          <line key={k} x1={x(position + k * 1000)} x2={x(position + k * 1000)} y1={top - 4} y2={height} className="km-tick" />
+          <line key={k} x1={x(position + k * tickM)} x2={x(position + k * tickM)} y1={top - 4} y2={height} className="km-tick" />
         ))}
         <line x1={x(position)} x2={x(position)} y1={0} y2={height} className="cursor" />
         <circle cx={x(position)} cy={y(at(position))} r={5} className="rider-dot" />
@@ -253,23 +259,23 @@ export function LocalProfile({
             <b style={{ color: gradeColor(current.grade) }}>
               {(current.grade * 100).toFixed(1)} %
             </b>{' '}
-            · {Math.round(current.altitude)} m
+            · {Math.round(units.elevation(current.altitude))} {units.elevationUnit}
           </span>
         ) : (
           <span>
-            {Math.round(lo)}–{Math.round(hi)} m
+            {Math.round(units.elevation(lo))}–{Math.round(units.elevation(hi))} {units.elevationUnit}
           </span>
         )}
         {current && current.vamMh !== undefined && (
           <span className="now-vam" title="climb rate over the last 30 s">
-            VAM <b>{current.vamMh ?? '—'}</b> m/h
+            VAM <b>{current.vamMh == null ? '—' : Math.round(units.vam(current.vamMh))}</b> {units.vamUnit}
           </span>
         )}
         {!current && (
           // with the "current" line (grade, VAM) the next-km summary is left out
           <span className="next-km">
-            next {nextLen >= 999 ? '1 km' : `${Math.round(nextLen)} m`}: {rise >= 0 ? '+' : ''}
-            {Math.round(rise)} m · {nextLen > 50 ? ((rise / nextLen) * 100).toFixed(1) : '0.0'} %
+            next {nextLen >= tickM - 0.01 ? `1 ${units.distanceUnit}` : `${Math.round(units.elevation(nextLen))} ${units.elevationUnit}`}: {rise >= 0 ? '+' : ''}
+            {Math.round(units.elevation(rise))} {units.elevationUnit} · {nextLen > 50 ? ((rise / nextLen) * 100).toFixed(1) : '0.0'} %
           </span>
         )}
       </div>

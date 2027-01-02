@@ -2,10 +2,13 @@
 // sensors, the ride and its estimates are handled in this page instead (engine/local.ts).
 import type { Role } from './engine/hub'
 import type { LocalEngine } from './engine/local'
+import type { UnitSystem } from './units'
 
 export type PowerSource = 'auto' | 'trainer' | 'power_meter'
 
 export interface Profile {
+  /** display units only: the fields below stay metric/SI */
+  units: UnitSystem
   rider_mass_kg: number
   bike_mass_kg: number
   ftp_w: number

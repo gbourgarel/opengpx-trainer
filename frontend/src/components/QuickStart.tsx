@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, fmtTime, type RideAgain, type RideAir, type RouteSummary, type StartRequest, type Workout } from '../api'
 import { QUICK_HINT, QUICK_LABEL, defaultFreeRideW, quickKind, rideAgainText } from '../quickStart'
 import { compassName, loadAir, loadWind, type WindSetting } from '../wind'
+import { unitsFor, type UnitSystem } from '../units'
 
 const STEP_W = 5
 
@@ -19,9 +20,11 @@ export function QuickStart({
   onFree,
   onAgain,
   onMoreOptions,
+  units = 'metric',
 }: {
   ftpW: number | null | undefined
   canStart: boolean
+  units?: UnitSystem
   onWorkout: (w: Workout) => Promise<unknown>
   onRoute: (routeId: number, reverse: boolean, w: Workout | undefined, wind: WindSetting, air: RideAir) => Promise<unknown>
   onFree: (watts: number) => Promise<unknown>
@@ -47,6 +50,7 @@ export function QuickStart({
     api.rideAgain().then(setAgain).catch(() => {})
   }, [])
 
+  const u = unitsFor(units)
   const workout = workouts.find((w) => w.id === workoutId)
   const route = routes.find((r) => r.id === routeId)
   const kind = quickKind(!!workout, !!route)
@@ -95,7 +99,7 @@ export function QuickStart({
             <option value="">none</option>
             {routes.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.name} — {(r.distance_m / 1000).toFixed(1)} km · +{Math.round(r.ascent_m)} m
+                {r.name} — {u.distance(r.distance_m).toFixed(1)} {u.distanceUnit} · +{Math.round(u.elevation(r.ascent_m))} {u.elevationUnit}
               </option>
             ))}
           </select>
@@ -127,7 +131,8 @@ export function QuickStart({
               <>
                 <br />
                 <small>
-                  {wind.kmh > 0 ? `Wind ${Math.round(wind.kmh)} km/h from ${compassName(wind.fromDeg)}` : 'Calm'}, {Math.round(air.temperature_c)} °C, from the start. Weather, start point:{' '}
+                  {wind.kmh > 0 ? `Wind ${Math.round(u.speed(wind.kmh))} ${u.speedUnit} from ${compassName(wind.fromDeg)}` : 'Calm'},{' '}
+                  {Math.round(u.temperature(air.temperature_c))} {u.temperatureUnit}, from the start. Weather, start point:{' '}
                   <button className="link" onClick={onMoreOptions}>
                     Routes tab
                   </button>

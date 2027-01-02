@@ -18,6 +18,7 @@ import { attribution } from '../scenery/tiles'
 import { targetZone, type TargetZone } from '../targetZone'
 import { DIST_LEFT_TITLE, TIME_LEFT_TITLE } from '../liveEstimate'
 import { hrZone, powerZone } from '../zones'
+import type { Units } from '../units'
 import './immersive.css'
 
 // MapLibre is only downloaded when the immersive mode is opened
@@ -33,6 +34,8 @@ export interface ImmersiveProps {
   ftp: number
   /** threshold heart rate: the HR in the colour of its zone */
   lthr: number | null
+  /** display units: the telemetry stays metric */
+  units: Units
   routePos?: number
   remainingDist: number | null
   doneIdx: number
@@ -83,7 +86,7 @@ export function Immersive(p: ImmersiveProps) {
       {tel.state === 'paused' && <div className="im-hint">Paused</div>}
 
       <PowerBlock {...p} />
-      <Tiles tel={tel} lthr={p.lthr} />
+      <Tiles tel={tel} lthr={p.lthr} units={p.units} />
       <div className="im-ahead im-glass">
         {p.routePos != null && (
           <LocalProfile
@@ -95,6 +98,7 @@ export function Immersive(p: ImmersiveProps) {
             loop={!!workout}
             height={70}
             current={tel.grade != null ? { grade: tel.grade, altitude: tel.altitude_m ?? 0, vamMh: tel.vam_mh ?? null } : undefined}
+            units={p.units}
           />
         )}
       </div>
@@ -106,7 +110,7 @@ export function Immersive(p: ImmersiveProps) {
 
 // ---------------------------------------------------------------------------------------
 
-function PowerBlock({ tel, workout, ftp, sourceLabel }: ImmersiveProps) {
+function PowerBlock({ tel, workout, ftp, sourceLabel, units }: ImmersiveProps) {
   const target = tel.target_w != null && (tel.state === 'running' || tel.state === 'paused') ? tel.target_w : null
   const p3 = tel.power_avg3_w ?? tel.power_w ?? 0
   const shown = tel.power_avg3_w != null ? Math.round(tel.power_avg3_w) : tel.power_w
@@ -188,7 +192,10 @@ function PowerBlock({ tel, workout, ftp, sourceLabel }: ImmersiveProps) {
             <span className="nw">
               {fmtTime(tel.elapsed_s)} / {fmtTime(workout.duration_s)}
               {tel.remaining_workout_distance_m != null && (
-                <span title={DIST_LEFT_TITLE}> · ≈ {(tel.remaining_workout_distance_m / 1000).toFixed(1)} km</span>
+                <span title={DIST_LEFT_TITLE}>
+                  {' '}
+                  · ≈ {units.distance(tel.remaining_workout_distance_m).toFixed(1)} {units.distanceUnit}
+                </span>
               )}
             </span>
           </div>
@@ -225,17 +232,17 @@ export function ZoneBar({ power, target }: { power: number; target: number }) {
   )
 }
 
-function Tiles({ tel, lthr }: { tel: Telemetry; lthr: number | null }) {
+function Tiles({ tel, lthr, units }: { tel: Telemetry; lthr: number | null; units: Units }) {
   const hz = hrZone(tel.heart_rate_bpm, lthr)
   return (
     <div className="im-tiles">
       <div className="im-tile im-glass big">
         <span className="im-label">Speed</span>
         <b>
-          {tel.speed_kmh?.toFixed(1) ?? '—'}
-          <span className="im-unit">km/h</span>
+          {tel.speed_kmh != null ? units.speed(tel.speed_kmh).toFixed(1) : '—'}
+          <span className="im-unit">{units.speedUnit}</span>
         </b>
-        {tel.avg_speed_kmh != null && <small>avg {tel.avg_speed_kmh.toFixed(1)}</small>}
+        {tel.avg_speed_kmh != null && <small>avg {units.speed(tel.avg_speed_kmh).toFixed(1)}</small>}
       </div>
       <div className="im-tile im-glass">
         <span className="im-label">Time</span>
@@ -263,7 +270,7 @@ function Tiles({ tel, lthr }: { tel: Telemetry; lthr: number | null }) {
   )
 }
 
-function RouteBlock({ tel, route, workout, routePos, remainingDist, doneIdx }: ImmersiveProps) {
+function RouteBlock({ tel, route, workout, routePos, remainingDist, doneIdx, units }: ImmersiveProps) {
   const total = route.distance_m || 1
   const pos = Math.min(Math.max(routePos ?? 0, 0), total)
   return (
@@ -271,10 +278,12 @@ function RouteBlock({ tel, route, workout, routePos, remainingDist, doneIdx }: I
       <div className="im-route-profile im-glass">
         <div className="im-route-row">
           <span>
-            <b>{((tel.distance_m ?? 0) / 1000).toFixed(1)}</b> km · <b>+{Math.round(tel.elevation_gain_m ?? 0)}</b> m
+            <b>{units.distance(tel.distance_m ?? 0).toFixed(1)}</b> {units.distanceUnit} ·{' '}
+            <b>+{Math.round(units.elevation(tel.elevation_gain_m ?? 0))}</b> {units.elevationUnit}
           </span>
           <span title={workout ? 'left in this lap (the route loops while the workout lasts)' : 'left to the end of the route'}>
-            left <b>{remainingDist != null ? (remainingDist / 1000).toFixed(1) : '—'}</b> km · <b>+{Math.round(tel.elevation_left_m ?? 0)}</b> m
+            left <b>{remainingDist != null ? units.distance(remainingDist).toFixed(1) : '—'}</b> {units.distanceUnit} ·{' '}
+            <b>+{Math.round(units.elevation(tel.elevation_left_m ?? 0))}</b> {units.elevationUnit}
             {tel.remaining_time_s != null && (
               <>
                 {' '}
@@ -290,7 +299,13 @@ function RouteBlock({ tel, route, workout, routePos, remainingDist, doneIdx }: I
       </div>
       <div className="im-mini im-glass">
         <MiniMap latlon={route.latlon} doneIdx={doneIdx} at={tel.lat != null && tel.lon != null ? [tel.lat, tel.lon] : null} />
-        <WindBadge kmh={tel.wind_kmh ?? 0} fromDeg={tel.wind_from_deg ?? 0} head={tel.headwind_kmh} cross={tel.crosswind_kmh} />
+        <WindBadge
+          kmh={tel.wind_kmh ?? 0}
+          fromDeg={tel.wind_from_deg ?? 0}
+          head={tel.headwind_kmh}
+          cross={tel.crosswind_kmh}
+          units={units}
+        />
       </div>
     </div>
   )

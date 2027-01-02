@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { CalibrationInfo, DeviceStatus } from '../src/api'
 import { calibrationView, canCalibrate, followedRun, lastCalibrationText, requestedCalibrations } from '../src/calibration'
+import { unitsFor } from '../src/units'
 
 const cal = (over: Partial<CalibrationInfo>): CalibrationInfo => ({
   role: 'trainer',
@@ -77,6 +78,15 @@ export const checks = {
     assert.equal(failed.tone, 'error')
     assert.equal(failed.text, 'The trainer does not answer.')
     assert.equal(failed.steps.length, 3)
+  },
+  'spin-down text and temperature follow the display units': () => {
+    const imperial = unitsFor('imperial')
+    const up = calibrationView(cal({ phase: 'speed_up', target_speed_kmh: 32, speed_kmh: 16 }), imperial)
+    assert.match(up.text, /20 mph/)
+    assert.equal(up.progress, 0.5)
+    const done = calibrationView(cal({ phase: 'done', active: false, temperature_c: 20 }), imperial)
+    assert.match(done.text, /68 °F/)
+    assert.match(calibrationView(cal({ phase: 'done', active: false, temperature_c: 20 })).text, /20 °C/)
   },
   'zero offset steps': () => {
     const z = (over: Partial<CalibrationInfo>) => calibrationView(cal({ role: 'power_meter', kind: 'zero_offset', phase: 'zeroing', ...over }))

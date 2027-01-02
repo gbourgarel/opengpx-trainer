@@ -35,6 +35,7 @@ def start_erg(c) -> None:
         ("wheel_diameter_m", 0),
         ("rider_mass_kg", True),
         ("power_source", "both"),
+        ("units", "us"),
         ("power_match", "yes"),
         ("grade_curve", [[0, 0.7]]),
         ("trainer_device_number", 70000),
@@ -59,6 +60,22 @@ def test_valid_profile_update_and_optional_fields(client):
     )
     assert r.status_code == 200
     assert (r.json()["ftp_w"], r.json()["power_meter_device_number"]) == (280, 63426)
+
+
+def test_units_are_a_display_choice_and_default_to_metric(client):
+    default = client.get("/api/profile").json()
+    # values stay metric/SI: choosing imperial changes no weight, speed or power
+    r = client.put("/api/profile", json={"units": "imperial", "rider_mass_kg": 79, "ftp_w": 247})
+    assert r.status_code == 200
+    got = r.json()
+    assert (got["units"], got["rider_mass_kg"], got["ftp_w"]) == ("imperial", 79, 247)
+    assert client.get("/api/profile").json() == got
+    assert client.put("/api/profile", json={"units": "metric"}).json()["units"] == "metric"
+    # a profile stored before units existed reads as metric
+    from opengpx_trainer.profile import Profile
+
+    assert Profile.from_dict({"rider_mass_kg": 79, "ftp_w": 247}).units == "metric"
+    assert default["units"] == "metric"
 
 
 def test_map_tile_url_is_stored_and_can_be_cleared(client):

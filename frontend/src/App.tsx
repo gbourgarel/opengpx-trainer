@@ -428,6 +428,7 @@ export default function App() {
             quickStart={
               <QuickStart
                 ftpW={profile?.ftp_w}
+                units={profile?.units}
                 canStart={!!hub}
                 onWorkout={startWorkout}
                 onRoute={startRouteById}
@@ -439,8 +440,8 @@ export default function App() {
           />
         )}
         {tab === 'workouts' && <WorkoutsPage profile={profile} canStart={!!hub} onStart={startWorkout} />}
-        {tab === 'routes' && <RoutesPage canStart={!!hub} onStart={startRoute} />}
-        {tab === 'history' && <HistoryPage canUpload={canUpload} />}
+        {tab === 'routes' && <RoutesPage canStart={!!hub} onStart={startRoute} units={profile?.units} />}
+        {tab === 'history' && <HistoryPage canUpload={canUpload} units={profile?.units} />}
         {phone && tab === 'help' && (
           <button className="ghost" onClick={() => goTab('profile')}>
             ‹ Profile

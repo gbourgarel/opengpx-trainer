@@ -10,6 +10,9 @@ from .physics.model import ModelParams
 
 PowerSource = Literal["auto", "trainer", "power_meter"]
 POWER_SOURCES = ("auto", "trainer", "power_meter")
+# display units only: the engine, the stored profile and the FIT files stay metric/SI
+UnitSystem = Literal["metric", "imperial"]
+UNIT_SYSTEMS = ("metric", "imperial")
 # "none": the rider has no such sensor (power meter and heart rate only; a trainer is required)
 Transport = Literal["ant", "ble", "none"]
 TRANSPORTS = ("ant", "ble", "none")
@@ -138,6 +141,10 @@ def _validate_field(name: str, value):
         if value not in POWER_SOURCES:
             raise ValueError(f"must be one of {', '.join(POWER_SOURCES)}")
         return value
+    if name == "units":
+        if value not in UNIT_SYSTEMS:
+            raise ValueError(f"must be one of {', '.join(UNIT_SYSTEMS)}")
+        return value
     if name == "bike_preset":
         if value != CUSTOM_PRESET and value not in BIKE_PRESETS:
             raise ValueError(f"must be one of {', '.join([*BIKE_PRESETS, CUSTOM_PRESET])}")
@@ -180,6 +187,8 @@ def _validate_field(name: str, value):
 
 @dataclass
 class Profile:
+    # what the rider reads and types; the other fields stay metric/SI whatever this says
+    units: UnitSystem = "metric"
     # rider & bike
     rider_mass_kg: float = 75.0
     bike_mass_kg: float = 8.5

@@ -46,6 +46,10 @@ and heart-rate sensors on either protocol.
   Once the workout is over, the ride carries on as a plain GPX ride until the end of the
   current lap.
 * Power is also shown in **W/kg** (rider mass).
+* **Metric or imperial units**: pick **Imperial** under Profile → Rider & bike to show weights
+  in lb, speeds in mph, distances in miles, elevations in ft and temperatures in °F (with the
+  speed-model lengths in ft², lb·ft² and in). The engine, the stored profile and the FIT files
+  stay metric/SI.
 * **Power source**: the power meter if one is detected (or forced), else the trainer. With a
   power meter, *power match* corrects the ERG target so the meter reads the requested power.
 * Rides are recorded to `.fit` (cycling / virtual activity, one lap per workout step). Once a

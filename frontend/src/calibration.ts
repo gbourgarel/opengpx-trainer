@@ -1,6 +1,7 @@
 /* Calibration of the power source (trainer spin-down, power-meter zero offset): what the
  * dialogs and buttons show, from the devices status in the telemetry. Pure functions. */
 import type { CalibrationInfo, CalibrationRole, DeviceStatus } from './api'
+import { unitsFor, type Units } from './units'
 
 export const CALIBRATION_ROLES: CalibrationRole[] = ['trainer', 'power_meter']
 
@@ -44,7 +45,8 @@ export interface CalibrationView {
 
 const seconds = (ms: number | null) => (ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`)
 
-export function calibrationView(c: CalibrationInfo): CalibrationView {
+export function calibrationView(c: CalibrationInfo, units: Units = unitsFor('metric')): CalibrationView {
+  const speed = (kmh: number) => `${Math.round(units.speed(kmh))} ${units.speedUnit}`
   const ended = (step: number): CalibrationView | null =>
     c.phase === 'failed'
       ? { steps: [], step, text: c.message || 'Calibration failed.', tone: 'error' }
@@ -56,7 +58,7 @@ export function calibrationView(c: CalibrationInfo): CalibrationView {
     const end = ended(2)
     if (end) return { ...end, steps }
     if (c.phase === 'done') {
-      const temp = c.temperature_c != null ? ` (trainer at ${c.temperature_c} °C)` : ''
+      const temp = c.temperature_c != null ? ` (trainer at ${Math.round(units.temperature(c.temperature_c))} ${units.temperatureUnit})` : ''
       // the Tacx gives no time (0xFFFF, 2026-11-22): a success all the same
       const text = c.spin_down_ms == null ? `Spin-down done${temp}.` : `Spin-down time ${seconds(c.spin_down_ms)}${temp}.`
       return { steps, step: 2, text, tone: 'ok' }
@@ -65,7 +67,7 @@ export function calibrationView(c: CalibrationInfo): CalibrationView {
     if (c.phase === 'speed_up') {
       const target = c.target_speed_kmh
       const progress = target && c.speed_kmh != null ? Math.max(0, Math.min(1, c.speed_kmh / target)) : undefined
-      return { steps, step: 0, text: target ? `Pedal up to ${target} km/h.` : 'Pedal up to the target speed.', tone: 'active', progress }
+      return { steps, step: 0, text: target ? `Pedal up to ${speed(target)}.` : 'Pedal up to the target speed.', tone: 'active', progress }
     }
     return { steps, step: 0, text: 'Asking the trainer…', tone: 'active' }
   }

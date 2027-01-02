@@ -10,6 +10,7 @@ import { DropOverlay } from '../components/DropOverlay'
 import { useFileDrop } from '../useFileDrop'
 import { usePhone } from '../usePhone'
 import { clampStart, indexAt, nearestIndex, startFromProfile } from '../routeStart'
+import { unitsFor, type UnitSystem, type Units } from '../units'
 
 function FilePick({ accept, label, onFile }: { accept: string; label: string; onFile: (f: File) => void }) {
   return (
@@ -29,14 +30,15 @@ function FilePick({ accept, label, onFile }: { accept: string; label: string; on
   )
 }
 
-/** A distance in km, typed freely and applied on Enter or when leaving the field (remounted
- * with a new `key` when the value changes from elsewhere, e.g. a click on the map). */
-function KmField({ m, onChange }: { m: number; onChange: (km: number) => void }) {
-  const [text, setText] = useState((m / 1000).toFixed(1))
+/** A distance in km or miles, typed freely and applied on Enter or when leaving the field
+ * (remounted with a new `key` when the value or the units change from elsewhere). */
+function DistanceField({ m, units, onChange }: { m: number; units: Units; onChange: (meters: number) => void }) {
+  const shown = (meters: number) => units.distance(meters).toFixed(1)
+  const [text, setText] = useState(shown(m))
   const apply = () => {
-    const km = Number(text.replace(',', '.'))
-    if (Number.isFinite(km)) onChange(km)
-    else setText((m / 1000).toFixed(1))
+    const d = Number(text.replace(',', '.'))
+    if (Number.isFinite(d)) onChange(units.distanceToM(d))
+    else setText(shown(m))
   }
   return (
     <input
@@ -165,10 +167,13 @@ export function WorkoutsPage({ profile, canStart, onStart }: { profile: Profile 
 export function RoutesPage({
   canStart,
   onStart,
+  units = 'metric',
 }: {
   canStart: boolean
   onStart: (r: RouteDetail, w: Workout | undefined, wind: WindSetting, air: RideAir, startM: number) => void
+  units?: UnitSystem
 }) {
+  const u = unitsFor(units)
   const phone = usePhone() // one screen for the list, one for the chosen route
   const [list, setList] = useState<RouteSummary[]>([])
   const [wind, setWind] = useState<WindSetting>(loadWind) // last wind used, per browser
@@ -197,7 +202,7 @@ export function RoutesPage({
         setAir({ temperature_c: w.temperature_c, relative_humidity: w.relative_humidity })
         setWeather({
           busy: false,
-          note: `Now, average of ${w.points} points: ${Math.round(w.wind_10m_kmh)} km/h at 10 m → ${Math.round(w.wind_kmh)} km/h at rider height`,
+          note: `Now, average of ${w.points} points: ${Math.round(u.speed(w.wind_10m_kmh))} ${u.speedUnit} at 10 m → ${Math.round(u.speed(w.wind_kmh))} ${u.speedUnit} at rider height`,
         })
       })
       .catch((e: Error) => setWeather({ busy: false, note: `Weather unavailable: ${e.message}` }))
@@ -284,7 +289,8 @@ export function RoutesPage({
             <div key={r.id} className={`list-item ${sel?.id === r.id ? 'sel' : ''}`} onClick={() => open(r.id)}>
               <b>{r.name}</b>
               <span className="muted">
-                {(r.distance_m / 1000).toFixed(1)} km · +{r.ascent_m.toFixed(0)} m · max {(r.max_grade * 100).toFixed(1)}%
+                {u.distance(r.distance_m).toFixed(1)} {u.distanceUnit} · +{u.elevation(r.ascent_m).toFixed(0)} {u.elevationUnit} · max{' '}
+                {(r.max_grade * 100).toFixed(1)}%
                 {r.estimate_s != null && ` · ≈ ${fmtTime(r.estimate_s)}`}
               </span>
             </div>
@@ -296,13 +302,16 @@ export function RoutesPage({
             <div className="card-head">
               <h3>{sel.name}</h3>
               <span className="muted">
-                <span className="nw">{(sel.distance_m / 1000).toFixed(2)} km</span> ·{' '}
                 <span className="nw">
-                  +{sel.ascent_m.toFixed(0)} / −{sel.descent_m.toFixed(0)} m
+                  {u.distance(sel.distance_m).toFixed(2)} {u.distanceUnit}
                 </span>{' '}
                 ·{' '}
                 <span className="nw">
-                  {sel.min_altitude_m.toFixed(0)}–{sel.max_altitude_m.toFixed(0)} m
+                  +{u.elevation(sel.ascent_m).toFixed(0)} / −{u.elevation(sel.descent_m).toFixed(0)} {u.elevationUnit}
+                </span>{' '}
+                ·{' '}
+                <span className="nw">
+                  {u.elevation(sel.min_altitude_m).toFixed(0)}–{u.elevation(sel.max_altitude_m).toFixed(0)} {u.elevationUnit}
                 </span>
               </span>
               {estimate && (
@@ -311,7 +320,7 @@ export function RoutesPage({
                   title="Speed model of the ride, the rider holding the targets (Slope ERG at 100 % effort; the workout's targets with a workout), with the wind and direction chosen"
                 >
                   {chosenWorkout
-                    ? `≈ ${(estimate.distance_m / 1000).toFixed(1)} km in ${fmtTime(estimate.duration_s)} (${estimate.laps.toFixed(1)} laps)`
+                    ? `≈ ${u.distance(estimate.distance_m).toFixed(1)} ${u.distanceUnit} in ${fmtTime(estimate.duration_s)} (${estimate.laps.toFixed(1)} laps)`
                     : `≈ ${fmtTime(estimate.duration_s)} at 100 % effort`}
                 </span>
               )}
@@ -332,9 +341,14 @@ export function RoutesPage({
             />
             <div className="start-pick">
               <span className="muted" title="Click the map or the profile to start part-way; the ride ends at the route's end">
-                Start at km
+                Start at {u.distanceUnit}
               </span>
-              <KmField key={startM} m={startM} onChange={(km) => setStartM(clampStart(km * 1000, sel.distance_m))} />
+              <DistanceField
+                key={`${startM}-${units}`}
+                m={startM}
+                units={u}
+                onChange={(meters) => setStartM(clampStart(meters, sel.distance_m))}
+              />
               {startM > 0 ? (
                 <button className="ghost" onClick={() => setStartM(0)}>
                   From the start
@@ -381,17 +395,17 @@ export function RoutesPage({
                 />
                 Reverse
               </label>
-              <WindPicker value={wind} onChange={setWind} />
+              <WindPicker value={wind} onChange={setWind} units={u} />
               <span className="air-pick" title="Air of the ride: temperature and humidity set its density (aerodynamic drag). Remembered for the next ride.">
                 <span className="muted">Air</span>
                 <NumberInput
-                  step={0.5}
-                  min={-30}
-                  max={50}
-                  value={air.temperature_c}
-                  onChange={(t) => setAir({ ...air, temperature_c: Math.max(-30, Math.min(50, t)) })}
+                  step={units === 'imperial' ? 1 : 0.5}
+                  min={Math.round(u.temperature(-30))}
+                  max={Math.round(u.temperature(50))}
+                  value={+u.temperature(air.temperature_c).toFixed(1)}
+                  onChange={(t) => setAir({ ...air, temperature_c: Math.max(-30, Math.min(50, u.temperatureToC(t))) })}
                 />
-                <span className="muted">°C</span>
+                <span className="muted">{u.temperatureUnit}</span>
                 <input
                   type="number"
                   step={5}
@@ -432,7 +446,8 @@ export function RoutesPage({
 }
 
 // ---------------------------------------------------------------------------------------
-export function HistoryPage({ canUpload }: { canUpload: boolean }) {
+export function HistoryPage({ canUpload, units = 'metric' }: { canUpload: boolean; units?: UnitSystem }) {
+  const u = unitsFor(units)
   const [rides, setRides] = useState<Ride[]>([])
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null)
   const fail = (e: Error) => setMsg({ text: e.message, error: true })
@@ -470,7 +485,9 @@ export function HistoryPage({ canUpload }: { canUpload: boolean }) {
               <td>{r.name}</td>
               <td>{r.mode}</td>
               <td>{fmtTime(r.duration_s)}</td>
-              <td>{((r.distance_m ?? 0) / 1000).toFixed(2)} km</td>
+              <td>
+                {u.distance(r.distance_m ?? 0).toFixed(2)} {u.distanceUnit}
+              </td>
               <td>
                 {r.avg_power_w?.toFixed(0)} / {r.summary.normalized_power_w?.toFixed(0) ?? '—'} W
               </td>

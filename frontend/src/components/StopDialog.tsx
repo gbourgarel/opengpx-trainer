@@ -1,13 +1,30 @@
 import { useState } from 'react'
 import { fmtTime } from '../api'
 import { useEscape } from '../useEscape'
+import { unitsFor, type Units } from '../units'
+
+const METRIC = unitsFor('metric')
 
 /** "Stop the ride?": Save, Discard (asked twice: it cannot be undone) or Keep riding. */
-export function StopDialog({ elapsedS, distanceM, onSave, onDiscard, onClose }: { elapsedS?: number; distanceM?: number; onSave: () => void; onDiscard: () => void; onClose: () => void }) {
+export function StopDialog({
+  elapsedS,
+  distanceM,
+  units = METRIC,
+  onSave,
+  onDiscard,
+  onClose,
+}: {
+  elapsedS?: number
+  distanceM?: number
+  units?: Units
+  onSave: () => void
+  onDiscard: () => void
+  onClose: () => void
+}) {
   const [discarding, setDiscarding] = useState(false)
   useEscape(discarding ? () => setDiscarding(false) : onClose) // Back, else Keep riding
-  const km = distanceM != null && distanceM > 0 ? ` · ${(distanceM / 1000).toFixed(1)} km` : ''
-  const ridden = `${fmtTime(elapsedS ?? 0)}${km}`
+  const dist = distanceM != null && distanceM > 0 ? ` · ${units.distance(distanceM).toFixed(1)} ${units.distanceUnit}` : ''
+  const ridden = `${fmtTime(elapsedS ?? 0)}${dist}`
   return (
     <div className="dialog-backdrop">
       <div className="dialog" role="dialog" aria-label="Stop the ride">
