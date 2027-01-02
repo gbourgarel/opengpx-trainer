@@ -14,6 +14,11 @@ Fill in **Rider weight**, **Bike weight** and your **FTP** (the power you can ho
 hour; a guess is fine to begin with). Workout targets and the Slope ERG power are percentages
 of your FTP, and the virtual speed depends on the weights.
 
+**Units** switches the display (and the fields you type in Profile) between **Metric** (kg, km,
+km/h, °C) and **Imperial** (lb, mi, mph, °F). Distances, elevations, heights, wind and
+temperatures follow the same choice on the Ride, Routes and History tabs. Only the display
+changes: calculations and the saved FIT files stay metric.
+
 Optional: **Threshold HR** colours your heart rate by zone during the ride.
 
 ### 2. Speed model

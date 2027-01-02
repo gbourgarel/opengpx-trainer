@@ -20,10 +20,11 @@ import { checks as stepCues } from './stepCues.check.ts'
 import { checks as swipe } from './swipe.check.ts'
 import { checks as targetSource } from './targetSource.check.ts'
 import { checks as tiles } from './tiles.check.ts'
+import { checks as units } from './units.check.ts'
 import { checks as zones } from './zones.check.ts'
 
 type Check = Record<string, () => void | Promise<void>>
-const groups: Record<string, Check> = { battery, ble, calibration, engine, feedback, feedbackAsked, fileDrop, help, mapTiles, numberDraft, nudge, profile, quickStart, rideOwner, route3d, routeStart, stepCues, swipe, targetSource, tiles, zones }
+const groups: Record<string, Check> = { battery, ble, calibration, engine, feedback, feedbackAsked, fileDrop, help, mapTiles, numberDraft, nudge, profile, quickStart, rideOwner, route3d, routeStart, stepCues, swipe, targetSource, tiles, units, zones }
 
 let failed = 0
 for (const [group, checks] of Object.entries(groups)) {

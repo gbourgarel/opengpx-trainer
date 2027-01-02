@@ -5,6 +5,10 @@ release (`.github/workflows/release.yml`).
 
 ## Unreleased
 
+- **Metric / imperial display units**: Profile → Rider & bike → Units switches weights, speeds,
+  distances, elevations, wind, temperature and the speed-model lengths between metric and
+  imperial; calculations and FIT files stay metric.
+
 ## 1.1.0 (2026-12-31)
 
 ### New

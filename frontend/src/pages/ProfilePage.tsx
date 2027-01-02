@@ -5,21 +5,48 @@ import { DevicesCard, type DeviceRole } from '../components/DevicesCard'
 import { NumberInput } from '../components/NumberInput'
 import { OSM_TILES } from '../mapTiles'
 import { ESRI_IMAGERY } from '../scenery/tiles'
+import { unitsFor, type UnitSystem } from '../units'
 
 type NumKey = Exclude<{ [K in keyof Profile]-?: Profile[K] extends number | null ? K : never }[keyof Profile], undefined>
 
 type Setter = <K extends keyof Profile>(k: K, v: Profile[K]) => void
 
-function Num({ p, k, label, step = 1, help, scale = 1, set }: { p: Profile; k: NumKey; label: string; step?: number; help?: string; scale?: number; set: Setter }) {
+function Num({
+  p,
+  k,
+  label,
+  step = 1,
+  help,
+  scale = 1,
+  toDisplay,
+  fromDisplay,
+  digits = 6,
+  set,
+}: {
+  p: Profile
+  k: NumKey
+  label: string
+  step?: number
+  help?: string
+  scale?: number
+  toDisplay?: (v: number) => number
+  fromDisplay?: (v: number) => number
+  digits?: number
+  set: Setter
+}) {
   const v = p[k] as number | null
+  const shown = v == null ? null : toDisplay ? toDisplay(v) : v * scale
   return (
     <label className="field">
       <span>{label}</span>
       <input
         type="number"
         step={step}
-        defaultValue={v == null ? '' : +(v * scale).toFixed(6)}
-        onChange={(e) => set(k, (e.target.value === '' ? null : Number(e.target.value) / scale) as Profile[typeof k])}
+        defaultValue={shown == null ? '' : +shown.toFixed(digits)}
+        onChange={(e) => {
+          const n = e.target.value === '' ? null : Number(e.target.value)
+          set(k, (n == null ? null : fromDisplay ? fromDisplay(n) : n / scale) as Profile[typeof k])
+        }}
       />
       {help && <small>{help}</small>}
     </label>
@@ -101,6 +128,7 @@ export function ProfilePage({
 
   if (!p) return <p className="muted">Loading…</p>
 
+  const u = unitsFor(p.units)
   const curve = p.grade_curve
   const setCurve = (c: [number, number][]) => set('grade_curve', c)
   const preset = presets.find((x) => x.id === p.bike_preset)
@@ -119,8 +147,36 @@ export function ProfilePage({
       <div className="card">
         <h3>Rider & bike</h3>
         <div className="fields">
-          <Num set={set} p={p} k="rider_mass_kg" label="Rider weight (kg)" step={0.1} />
-          <Num set={set} p={p} k="bike_mass_kg" label="Bike weight (kg)" step={0.1} />
+          <label className="field">
+            <span>Units</span>
+            <select value={p.units} onChange={(e) => set('units', e.target.value as UnitSystem)}>
+              <option value="metric">Metric — kg, km, km/h, °C</option>
+              <option value="imperial">Imperial — lb, mi, mph, °F</option>
+            </select>
+            <small>Display only: calculations and FIT files stay metric.</small>
+          </label>
+        </div>
+        <div className="fields" key={`rider-${p.units}`}>
+          <Num
+            set={set}
+            p={p}
+            k="rider_mass_kg"
+            label={`Rider weight (${u.weightUnit})`}
+            step={u.weightStep}
+            digits={1}
+            toDisplay={u.weight}
+            fromDisplay={u.weightToKg}
+          />
+          <Num
+            set={set}
+            p={p}
+            k="bike_mass_kg"
+            label={`Bike weight (${u.weightUnit})`}
+            step={u.weightStep}
+            digits={1}
+            toDisplay={u.weight}
+            fromDisplay={u.weightToKg}
+          />
           <Num set={set} p={p} k="ftp_w" label="FTP (W)" />
           <Num set={set} p={p} k="max_hr_bpm" label="Max HR (bpm)" />
           <Num set={set} p={p} k="threshold_hr_bpm" label="Threshold HR (bpm)" help="lactate threshold (LTHR): colours the heart rate by zone" />
@@ -131,7 +187,8 @@ export function ProfilePage({
         <h3>Speed model</h3>
         <p className="muted">
           η·P = m·g·v·(Crr·cosθ + sinθ) + ½·ρ·CdA·(v+v<sub>w</sub>)²·v + m<sub>eff</sub>·a·v, integrated in time (momentum carried across grade
-          changes); m<sub>eff</sub> = m + I/r²; ρ from route altitude and the ride's air (set with the wind when starting a route; 15 °C / 50 % in ERG); P = measured power × (1 + power scale).
+          changes); m<sub>eff</sub> = m + I/r²; ρ from route altitude and the ride's air (set with the wind when starting a route;{' '}
+          {Math.round(u.temperature(15))} {u.temperatureUnit} / 50 % in ERG); P = measured power × (1 + power scale).
         </p>
         <div className="fields">
           <label className="field wide">
@@ -146,25 +203,62 @@ export function ProfilePage({
             </select>
             {preset && (
               <small>
-                CdA {preset.cda_m2} m² · Crr {preset.crr} · drivetrain {preset.drivetrain_efficiency} · wheels {preset.wheel_inertia_kg_m2} kg·m², Ø{' '}
-                {preset.wheel_diameter_m} m
+                CdA {u.cda(preset.cda_m2).toFixed(2)} {u.cdaUnit} · Crr {preset.crr} · drivetrain {preset.drivetrain_efficiency} · wheels{' '}
+                {u.inertia(preset.wheel_inertia_kg_m2).toFixed(2)} {u.inertiaUnit}, Ø {u.diameter(preset.wheel_diameter_m).toFixed(2)} {u.diameterUnit}
               </small>
             )}
           </label>
         </div>
         {p.bike_preset === 'custom' && (
-          <div className="fields">
-            <Num set={set} p={p} k="cda_m2" label="CdA (m²)" step={0.005} help={'hoods ≈ 0.30–⁠0.40 · drops ≈ 0.27–⁠0.35 · TT ≈ 0.22–⁠0.32'} />
+          <div className="fields" key={`custom-${p.units}`}>
+            <Num
+              set={set}
+              p={p}
+              k="cda_m2"
+              label={`CdA (${u.cdaUnit})`}
+              step={p.units === 'imperial' ? 0.05 : 0.005}
+              digits={3}
+              toDisplay={u.cda}
+              fromDisplay={u.cdaToM2}
+              help={p.units === 'imperial' ? 'hoods ≈ 3.2–4.3 · drops ≈ 2.9–3.8 · TT ≈ 2.4–3.4' : 'hoods ≈ 0.30–⁠0.40 · drops ≈ 0.27–⁠0.35 · TT ≈ 0.22–⁠0.32'}
+            />
             <Num set={set} p={p} k="crr" label="Crr" step={0.0005} help={'good road tyres on real roads ≈ 0.004–⁠0.005'} />
             <Num set={set} p={p} k="drivetrain_efficiency" label="Drivetrain efficiency" step={0.001} help="clean chain ≈ 0.97–0.98" />
-            <Num set={set} p={p} k="wheel_inertia_kg_m2" label="Wheel inertia, both (kg·m²)" step={0.01} />
-            <Num set={set} p={p} k="wheel_diameter_m" label="Wheel diameter (m)" step={0.001} />
+            <Num
+              set={set}
+              p={p}
+              k="wheel_inertia_kg_m2"
+              label={`Wheel inertia, both (${u.inertiaUnit})`}
+              step={p.units === 'imperial' ? 0.25 : 0.01}
+              digits={2}
+              toDisplay={u.inertia}
+              fromDisplay={u.inertiaToKgM2}
+            />
+            <Num
+              set={set}
+              p={p}
+              k="wheel_diameter_m"
+              label={`Wheel diameter (${u.diameterUnit})`}
+              step={p.units === 'imperial' ? 0.05 : 0.001}
+              digits={2}
+              toDisplay={u.diameter}
+              fromDisplay={u.diameterToM}
+            />
           </div>
         )}
         <details className="advanced">
           <summary>Advanced</summary>
-          <div className="fields">
-            <Num set={set} p={p} k="max_speed_kmh" label="Descent braking cap (km/h)" />
+          <div className="fields" key={`advanced-${p.units}`}>
+            <Num
+              set={set}
+              p={p}
+              k="max_speed_kmh"
+              label={`Descent braking cap (${u.speedUnit})`}
+              step={1}
+              digits={0}
+              toDisplay={u.speed}
+              fromDisplay={u.speedToKmh}
+            />
             <Num
               set={set}
               p={p}
@@ -183,7 +277,10 @@ export function ProfilePage({
             [0, -0.06],
           ].map(([w, g]) => (
             <span key={`${w}${g}`}>
-              {w} W @ {(g * 100).toFixed(0)}% → <b>{steadySpeed(p, w, g).toFixed(1)} km/h</b>
+              {w} W @ {(g * 100).toFixed(0)}% →{' '}
+              <b>
+                {u.speed(steadySpeed(p, w, g)).toFixed(1)} {u.speedUnit}
+              </b>
             </span>
           ))}
           <small className="muted">(steady state, sea level ρ = 1.2)</small>
@@ -252,10 +349,19 @@ export function ProfilePage({
         <button className="ghost" onClick={() => setCurve([...curve, [(curve[curve.length - 1]?.[0] ?? 0) + 2, curve[curve.length - 1]?.[1] ?? 0.7]])}>
           + point
         </button>
-        <div className="fields">
+        <div className="fields" key={`curve-${p.units}`}>
           <Num set={set} p={p} k="grade_curve_min_frac" label="Floor (% FTP)" scale={100} />
           <Num set={set} p={p} k="grade_curve_max_frac" label="Ceiling (% FTP)" scale={100} />
-          <Num set={set} p={p} k="grade_lookahead_m" label="Grade look-ahead (m)" />
+          <Num
+            set={set}
+            p={p}
+            k="grade_lookahead_m"
+            label={`Grade look-ahead (${u.elevationUnit})`}
+            step={1}
+            digits={0}
+            toDisplay={u.elevation}
+            fromDisplay={u.elevationToM}
+          />
           <Num set={set} p={p} k="target_ramp_w_per_s" label="Max target change (W/s)" />
         </div>
       </div>

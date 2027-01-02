@@ -175,6 +175,13 @@ def play(ride: dict) -> list[dict]:
     return out
 
 
+def engine_profile(p: Profile) -> dict:
+    """The profile as the engine sees it: display units are not an engine input."""
+    d = p.to_dict(redact_secrets=True)
+    d.pop("units", None)
+    return d
+
+
 def build() -> dict:
     g = gpxpy.parse(gpx_text())
     pts = [p for t in g.tracks for seg in t.segments for p in seg.points]
@@ -194,14 +201,14 @@ def build() -> dict:
             "ele": [p.elevation for p in pts],
         },
         "detail": {**route.summary(), **route.geometry(200)},
-        "profile": profile.to_dict(redact_secrets=True),
+        "profile": engine_profile(profile),
         "estimate": [est.duration_s, est.distance_m, est.laps],
         "workout_estimate": [west.duration_s, west.distance_m, west.laps],
         "workout": {**w.to_dict(), "id": 1},
         "rides": {
             name: {
                 **ride,
-                "profile": Profile.from_dict(ride["profile"]).to_dict(redact_secrets=True),
+                "profile": engine_profile(Profile.from_dict(ride["profile"])),
                 "telemetry": play(ride),
             }
             for name, ride in RIDES.items()

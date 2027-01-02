@@ -13,6 +13,7 @@ import { indexAt } from '../routeStart'
 import { targetZone, type TargetZone } from '../targetZone'
 import { DIST_LEFT_TITLE, TIME_LEFT_TITLE } from '../liveEstimate'
 import { powerZone } from '../zones'
+import type { Units } from '../units'
 import { Metric } from './RidePage'
 import { stats, type Stat } from './rideStats'
 import './ride-cockpit.css'
@@ -24,6 +25,8 @@ export interface RideCtx {
   ftp: number
   /** threshold heart rate: the HR in the colour of its zone */
   lthr: number | null
+  /** display units (weights, speeds, distances, heights): the telemetry stays metric */
+  units: Units
   routePos?: number
   doneIdx: number
   /** started part-way, on the first lap: where the ride started (m), the part before greyed */
@@ -166,7 +169,10 @@ export function SessionCard({ c }: { c: RideCtx }) {
       <small className="muted">
         {fmtTime(t.elapsed_s)} / {fmtTime(c.workout.duration_s)}
         {t.remaining_workout_distance_m != null && (
-          <span title={DIST_LEFT_TITLE}> · ≈ {(t.remaining_workout_distance_m / 1000).toFixed(1)} km to go</span>
+          <span title={DIST_LEFT_TITLE}>
+            {' '}
+            · ≈ {c.units.distance(t.remaining_workout_distance_m).toFixed(1)} {c.units.distanceUnit} to go
+          </span>
         )}
       </small>
     </div>
@@ -189,6 +195,7 @@ export function AheadCard({ c }: { c: RideCtx }) {
         loop={!!c.workout}
         height={90}
         current={current}
+        units={c.units}
       />
     </div>
   )
@@ -204,11 +211,13 @@ export function RouteProgressCard({ c }: { c: RideCtx }) {
     <div className="card side-card ck-progress">
       <div className="ck-progress-head">
         <span>
-          <i>Done</i> <b>{((t.distance_m ?? 0) / 1000).toFixed(2)}</b> km · <b>+{(t.elevation_gain_m ?? 0).toFixed(0)}</b> m
+          <i>Done</i> <b>{c.units.distance(t.distance_m ?? 0).toFixed(2)}</b> {c.units.distanceUnit} ·{' '}
+          <b>+{c.units.elevation(t.elevation_gain_m ?? 0).toFixed(0)}</b> {c.units.elevationUnit}
         </span>
         <span>
-          <i>Left{c.workout ? ' (lap)' : ''}</i> <b>{c.remainingDist != null ? (c.remainingDist / 1000).toFixed(2) : '—'}</b> km ·{' '}
-          <b>{t.elevation_left_m != null ? t.elevation_left_m.toFixed(0) : '—'}</b> m
+          <i>Left{c.workout ? ' (lap)' : ''}</i>{' '}
+          <b>{c.remainingDist != null ? c.units.distance(c.remainingDist).toFixed(2) : '—'}</b> {c.units.distanceUnit} ·{' '}
+          <b>{t.elevation_left_m != null ? c.units.elevation(t.elevation_left_m).toFixed(0) : '—'}</b> {c.units.elevationUnit}
           {t.remaining_time_s != null && (
             <>
               {' '}
@@ -222,7 +231,9 @@ export function RouteProgressCard({ c }: { c: RideCtx }) {
         <div className="ck-done-shade" style={{ width: `${(pos / total) * 100}%` }} />
       </div>
       <small className="muted">
-        {(c.route.distance_m / 1000).toFixed(1)} km · +{c.route.ascent_m.toFixed(0)} m{c.lap > 1 ? ` · lap ${c.lap}` : ''}
+        {c.units.distance(c.route.distance_m).toFixed(1)} {c.units.distanceUnit} · +{c.units.elevation(c.route.ascent_m).toFixed(0)}{' '}
+        {c.units.elevationUnit}
+        {c.lap > 1 ? ` · lap ${c.lap}` : ''}
       </small>
     </div>
   )
@@ -243,7 +254,13 @@ export function MapCard({ c }: { c: RideCtx }) {
         start={c.skippedM > 0 ? indexAt(c.route.profile_distance_m, c.skippedM) : undefined}
         height="100%"
       />
-      <WindBadge kmh={c.tel.wind_kmh ?? 0} fromDeg={c.tel.wind_from_deg ?? 0} head={c.tel.headwind_kmh} cross={c.tel.crosswind_kmh} />
+      <WindBadge
+        kmh={c.tel.wind_kmh ?? 0}
+        fromDeg={c.tel.wind_from_deg ?? 0}
+        head={c.tel.headwind_kmh}
+        cross={c.tel.crosswind_kmh}
+        units={c.units}
+      />
     </div>
   )
 }

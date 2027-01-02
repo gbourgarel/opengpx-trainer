@@ -18,6 +18,11 @@ puissance que tu tiens environ une heure ; une estimation suffit pour commencer)
 des séances et la puissance en Slope ERG sont des pourcentages de ta FTP, et la vitesse
 virtuelle dépend des poids.
 
+**Units** (unités) bascule l'affichage et les champs saisis dans le profil entre **Metric**
+(kg, km, km/h, °C) et **Imperial** (lb, mi, mph, °F). Les distances, dénivelés, hauteurs, le
+vent et les températures suivent le même choix dans les onglets Ride, Routes et History. Seul
+l'affichage change : les calculs et les fichiers FIT enregistrés restent métriques.
+
 Facultatif : **Threshold HR** (fréquence cardiaque au seuil) colore ton cardio par zone pendant
 la sortie.
 

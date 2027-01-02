@@ -15,6 +15,7 @@ import { RideCockpit, type RideCtx } from './RideCockpit'
 import { PhoneCockpit } from './PhoneCockpit'
 import { Sheet } from '../components/Sheet'
 import { useLandscape, usePhone } from '../usePhone'
+import { unitsFor } from '../units'
 
 export interface ActiveRide {
   sessionId: string
@@ -141,6 +142,7 @@ export function RidePage({
   useRideShortcuts({ tel, enabled: inSession && !!active, source, nudge, sound, setSound, onError: setError, canImmersive, immersive, setImmersive })
   const ftp = profile?.ftp_w ?? 250
   const lthr = profile?.threshold_hr_bpm ?? null // heart-rate zones
+  const units = unitsFor(profile?.units)
 
   // position within the current lap (the route loops in GPX + workout rides)
   const routePos = tel.route_position_m ?? tel.distance_m
@@ -177,7 +179,14 @@ export function RidePage({
     </button>
   )
   const stopDialog = stopAsk && tel.state !== 'finished' && (
-    <StopDialog elapsedS={tel.elapsed_s} distanceM={tel.mode === 'gpx' ? tel.distance_m : undefined} onSave={() => stop(true)} onDiscard={() => stop(false)} onClose={() => setStopAsk(false)} />
+    <StopDialog
+      elapsedS={tel.elapsed_s}
+      distanceM={tel.mode === 'gpx' ? tel.distance_m : undefined}
+      units={units}
+      onSave={() => stop(true)}
+      onDiscard={() => stop(false)}
+      onClose={() => setStopAsk(false)}
+    />
   )
 
   if (inSession && !active) {
@@ -225,7 +234,7 @@ export function RidePage({
             <Metric label="Heart rate" value={tel.heart_rate_bpm} unit="bpm" />
           </div>
         )}
-        <CalibrationOffer devices={tel.devices} />
+        <CalibrationOffer devices={tel.devices} units={units} />
         <BatteryWarning devices={tel.devices} />
       </div>
     )
@@ -280,12 +289,12 @@ export function RidePage({
       {tel.state === 'ready' && (
         <>
           <div className="hint">Start pedalling to begin — the clock starts automatically.</div>
-          <CalibrationOffer devices={tel.devices} />
+          <CalibrationOffer devices={tel.devices} units={units} />
           <BatteryWarning devices={tel.devices} start />
         </>
       )}
       {/* after the warm-up: calibrate while paused, the next pedal stroke resumes the ride */}
-      {tel.state === 'paused' && <CalibrationOffer devices={tel.devices} />}
+      {tel.state === 'paused' && <CalibrationOffer devices={tel.devices} units={units} />}
       {tel.state === 'finished' && (
         <>
           <div className="hint ok">Finished! {tel.saved ? `Ride saved (#${tel.saved.ride_id}).` : 'Saving the ride…'}</div>
@@ -397,7 +406,7 @@ export function RidePage({
     </>
   )
 
-  const ctx: RideCtx = { tel, route, workout, ftp, lthr, routePos, doneIdx, skippedM, follow, setFollow, showGauge, remainingDist, lap, head, controls, sourceLabel }
+  const ctx: RideCtx = { tel, route, workout, ftp, lthr, units, routePos, doneIdx, skippedM, follow, setFollow, showGauge, remainingDist, lap, head, controls, sourceLabel }
 
   // phone: pause / stop and the value of the target stay at the bottom, the rest in a sheet
   const phoneBar = (
@@ -431,6 +440,7 @@ export function RidePage({
           route={route}
           workout={workout}
           lthr={lthr}
+          units={units}
           routePos={routePos}
           remainingDist={remainingDist}
           pauseButton={pauseButton}
@@ -445,6 +455,7 @@ export function RidePage({
           workout={workout}
           ftp={ftp}
           lthr={lthr}
+          units={units}
           routePos={routePos}
           remainingDist={remainingDist}
           doneIdx={doneIdx}

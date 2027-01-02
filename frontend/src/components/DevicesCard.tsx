@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type DeviceStatus, type Profile, type ScanDevice, type ScanResult } from '../api'
 import { lastCalibrationText } from '../calibration'
+import { unitsFor } from '../units'
 import { CalibrateButton } from './Calibration'
 
 export type DeviceRole = 'trainer' | 'power_meter' | 'heart_rate'
@@ -93,7 +94,7 @@ function RoleRow({ role, label, p, set, live }: { role: DeviceRole; label: strin
         <div className="role-cal">
           {live?.calibration_requested && <span className="badge warn">calibration requested</span>}
           {lastCalibrationText(live?.calibration) && <small className="muted">{lastCalibrationText(live?.calibration)}</small>}
-          <CalibrateButton role={role} dev={live} />
+          <CalibrateButton role={role} dev={live} units={unitsFor(p.units)} />
         </div>
       )}
     </div>

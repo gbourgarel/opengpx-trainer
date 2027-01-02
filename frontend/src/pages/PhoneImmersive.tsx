@@ -8,6 +8,7 @@ import { attribution } from '../scenery/tiles'
 import { targetZone } from '../targetZone'
 import { useSwipe } from '../useSwipe'
 import { hrZone } from '../zones'
+import type { Units } from '../units'
 import './immersive.css'
 
 const Scenery3D = lazy(() => import('../components/Scenery3D'))
@@ -21,6 +22,7 @@ export function PhoneImmersive({
   route,
   workout,
   lthr,
+  units,
   routePos,
   remainingDist,
   pauseButton,
@@ -31,6 +33,7 @@ export function PhoneImmersive({
   route: RouteDetail
   workout?: Workout
   lthr: number | null
+  units: Units
   routePos?: number
   remainingDist: number | null
   pauseButton: ReactNode
@@ -76,7 +79,7 @@ export function PhoneImmersive({
             <span>
               {fmtTime(tel.elapsed_s)}
               {tel.cadence_rpm != null && ` · ${tel.cadence_rpm} rpm`}
-              {tel.speed_kmh != null && ` · ${tel.speed_kmh.toFixed(1)} km/h`}
+              {tel.speed_kmh != null && ` · ${units.speed(tel.speed_kmh).toFixed(1)} ${units.speedUnit}`}
             </span>
             {tel.state === 'ready' && <span>Start pedalling to begin</span>}
             {tel.state === 'paused' && <span>Paused</span>}
@@ -112,7 +115,7 @@ export function PhoneImmersive({
         )}
         <div className="pim-road">
           {tel.grade != null && `${tel.grade < 0 ? '▼' : '▲'} ${Math.abs(tel.grade * 100).toFixed(1)} %`}
-          {remainingDist != null && ` · ${(remainingDist / 1000).toFixed(1)} km left`}
+          {remainingDist != null && ` · ${units.distance(remainingDist).toFixed(1)} ${units.distanceUnit} left`}
         </div>
       </div>
       <div className="pim-progress">
